@@ -2736,9 +2736,6 @@ public class BackupManager {
                     if (t.assetId > 0 && assetIdMap.containsKey(t.assetId)) {
                         t.assetId = assetIdMap.get(t.assetId);
                     }
-                    if (t.relatedAssetId > 0 && assetIdMap.containsKey(t.relatedAssetId)) {
-                        t.relatedAssetId = assetIdMap.get(t.relatedAssetId);
-                    }
                     if (!deduplicate || !isDuplicateTransaction(t, existingTxs)) {
                         t.id = 0;
                         db.transactionDao().insert(t);
