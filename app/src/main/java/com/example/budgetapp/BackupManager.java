@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -2662,5 +2663,120 @@ public class BackupManager {
                 // 静默失败，不打扰用户
             }
         }).start();
+    }
+
+    public static class ImportResult {
+        public final int recordCount;
+        public final int assetCount;
+
+        public ImportResult(int recordCount, int assetCount) {
+            this.recordCount = recordCount;
+            this.assetCount = assetCount;
+        }
+    }
+
+    /**
+     * 在事务中同步导入资产和交易记录，并将账单的 assetId / relatedAssetId
+     * 从旧备份中的资产 ID 映射为新数据库中的真实资产 ID，防止恢复后账单关联资产错乱。
+     * 必须在后台线程调用。
+     */
+    public static ImportResult importBackupDataToDb(Context context, BackupData data, boolean deduplicate) {
+        if (data == null) return new ImportResult(0, 0);
+
+        Context appContext = context.getApplicationContext();
+        AppDatabase db = AppDatabase.getDatabase(appContext);
+        final int[] counts = new int[2]; // [0]=recordCount, [1]=assetCount
+
+        db.runInTransaction(() -> {
+            List<AssetAccount> existingAssets = db.assetAccountDao().getAllAssetsSync();
+            if (existingAssets == null) existingAssets = new ArrayList<>();
+            Map<Integer, Integer> assetIdMap = new HashMap<>();
+
+            if (data.assets != null && !data.assets.isEmpty()) {
+                for (AssetAccount a : data.assets) {
+                    int oldId = a.id;
+                    AssetAccount matched = deduplicate ? findMatchingAsset(a, existingAssets) : null;
+                    if (matched != null) {
+                        if (oldId > 0) assetIdMap.put(oldId, matched.id);
+                    } else {
+                        a.id = 0;
+                        int newId = (int) db.assetAccountDao().insertAndReturnId(a);
+                        a.id = newId;
+                        existingAssets.add(a);
+                        if (oldId > 0) assetIdMap.put(oldId, newId);
+                        counts[1]++;
+                    }
+                }
+            }
+
+            if (data.assistantConfig != null && data.assistantConfig.defaultAssetId > 0) {
+                Integer mappedDefaultId = assetIdMap.get(data.assistantConfig.defaultAssetId);
+                if (mappedDefaultId != null) {
+                    new AssistantConfig(appContext).setDefaultAssetId(mappedDefaultId);
+                }
+            }
+
+            if (data.expenseCategories != null && !data.expenseCategories.isEmpty()) {
+                CategoryManager.saveExpenseCategories(appContext, data.expenseCategories);
+            }
+            if (data.incomeCategories != null && !data.incomeCategories.isEmpty()) {
+                CategoryManager.saveIncomeCategories(appContext, data.incomeCategories);
+            }
+            if (data.subCategoryMap != null && !data.subCategoryMap.isEmpty()) {
+                for (Map.Entry<String, List<String>> entry : data.subCategoryMap.entrySet()) {
+                    CategoryManager.saveSubCategories(appContext, entry.getKey(), entry.getValue());
+                }
+            }
+
+            List<Transaction> existingTxs = deduplicate ? db.transactionDao().getAllTransactionsSync() : new ArrayList<>();
+            if (existingTxs == null) existingTxs = new ArrayList<>();
+
+            if (data.records != null && !data.records.isEmpty()) {
+                for (Transaction t : data.records) {
+                    if (t.assetId > 0 && assetIdMap.containsKey(t.assetId)) {
+                        t.assetId = assetIdMap.get(t.assetId);
+                    }
+                    if (t.relatedAssetId > 0 && assetIdMap.containsKey(t.relatedAssetId)) {
+                        t.relatedAssetId = assetIdMap.get(t.relatedAssetId);
+                    }
+                    if (!deduplicate || !isDuplicateTransaction(t, existingTxs)) {
+                        t.id = 0;
+                        db.transactionDao().insert(t);
+                        if (deduplicate) existingTxs.add(t);
+                        counts[0]++;
+                    }
+                }
+            }
+        });
+
+        com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(appContext);
+        triggerAutoUploadIfEnabled(appContext);
+        return new ImportResult(counts[0], counts[1]);
+    }
+
+    private static AssetAccount findMatchingAsset(AssetAccount target, List<AssetAccount> existingList) {
+        if (target == null || existingList == null) return null;
+        for (AssetAccount ext : existingList) {
+            if (Objects.equals(ext.name, target.name) && ext.type == target.type) {
+                return ext;
+            }
+        }
+        return null;
+    }
+
+    private static boolean isDuplicateTransaction(Transaction newTx, List<Transaction> existingList) {
+        if (existingList == null || existingList.isEmpty()) return false;
+        for (Transaction ext : existingList) {
+            if (ext.date == newTx.date &&
+                    ext.type == newTx.type &&
+                    Math.abs(ext.amount - newTx.amount) < 0.01 &&
+                    Objects.equals(ext.category, newTx.category) &&
+                    Objects.equals(ext.subCategory, newTx.subCategory) &&
+                    Objects.equals(ext.note, newTx.note) &&
+                    Objects.equals(ext.remark, newTx.remark)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

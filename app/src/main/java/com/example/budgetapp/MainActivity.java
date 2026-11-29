@@ -103,42 +103,25 @@ public class MainActivity extends AppCompatActivity {
             new ActivityResultContracts.OpenDocument(),
             uri -> {
                 if (uri != null) {
-                    try {
-                        BackupData data = BackupManager.importFromZip(this, uri);
-                        
-                        int recordCount = 0;
-                        int assetCount = 0;
+                    new Thread(() -> {
+                        try {
+                            BackupData data = BackupManager.importFromZip(this, uri);
+                            BackupManager.ImportResult result = BackupManager.importBackupDataToDb(this, data, false);
 
-                        if (data.records != null && !data.records.isEmpty()) {
-                            for (Transaction t : data.records) {
-                                Transaction newT = t; 
-                                newT.id = 0; 
-                                financeViewModel.addTransaction(newT);
-                            }
-                            recordCount = data.records.size();
+                            runOnUiThread(() -> {
+                                if (result.recordCount > 0 || result.assetCount > 0) {
+                                    Toast.makeText(this,
+                                            String.format("成功导入: %d条账单, %d个资产", result.recordCount, result.assetCount),
+                                            Toast.LENGTH_LONG).show();
+                                } else {
+                                    Toast.makeText(this, "备份文件中未发现数据", Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                            runOnUiThread(() -> Toast.makeText(this, "导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show());
                         }
-
-                        if (data.assets != null && !data.assets.isEmpty()) {
-                            for (AssetAccount a : data.assets) {
-                                AssetAccount newA = a;
-                                newA.id = 0; 
-                                financeViewModel.addAsset(newA);
-                            }
-                            assetCount = data.assets.size();
-                        }
-
-                        if (recordCount > 0 || assetCount > 0) {
-                            Toast.makeText(this, 
-                                String.format("成功导入: %d条账单, %d个资产", recordCount, assetCount), 
-                                Toast.LENGTH_LONG).show();
-                        } else {
-                            Toast.makeText(this, "备份文件中未发现数据", Toast.LENGTH_SHORT).show();
-                        }
-
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        Toast.makeText(this, "导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+                    }).start();
                 }
             }
     );

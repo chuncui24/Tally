@@ -311,47 +311,20 @@ public class SettingsActivity extends AppCompatActivity {
             new ActivityResultContracts.OpenDocument(),
             uri -> {
                 if (uri != null) {
-                    try {
-                        BackupData data = BackupManager.importFromZip(this, uri);
-                        int recordCount = 0;
-                        int assetCount = 0;
-
-                        List<AssetAccount> currentAssets = new ArrayList<>(allAssets);
-                        if (data.assets != null && !data.assets.isEmpty()) {
-                            for (AssetAccount a : data.assets) {
-                                if (!isDuplicateAsset(a, currentAssets)) {
-                                    a.id = 0;
-                                    financeViewModel.addAsset(a);
-                                    currentAssets.add(a);
-                                    assetCount++;
-                                }
-                            }
+                    new Thread(() -> {
+                        try {
+                            BackupData data = BackupManager.importFromZip(this, uri);
+                            BackupManager.ImportResult result = BackupManager.importBackupDataToDb(this, data, true);
+                            runOnUiThread(() -> Toast.makeText(
+                                    this,
+                                    String.format("成功导入: %d条账单, %d个资产 (已过滤重复)", result.recordCount, result.assetCount),
+                                    Toast.LENGTH_LONG
+                            ).show());
+                        } catch (Exception e) {
+                            e.printStackTrace();
+                            runOnUiThread(() -> Toast.makeText(this, "导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show());
                         }
-
-                        if (data.expenseCategories != null && !data.expenseCategories.isEmpty()) {
-                            CategoryManager.saveExpenseCategories(this, data.expenseCategories);
-                        }
-                        if (data.incomeCategories != null && !data.incomeCategories.isEmpty()) {
-                            CategoryManager.saveIncomeCategories(this, data.incomeCategories);
-                        }
-
-                        List<Transaction> currentTransactions = new ArrayList<>(allTransactions);
-                        if (data.records != null && !data.records.isEmpty()) {
-                            for (Transaction t : data.records) {
-                                if (!isDuplicateTransaction(t, currentTransactions)) {
-                                    t.id = 0;
-                                    financeViewModel.addTransaction(t);
-                                    currentTransactions.add(t);
-                                    recordCount++;
-                                }
-                            }
-                        }
-
-                        Toast.makeText(this, String.format("成功导入: %d条账单, %d个资产 (已过滤重复)", recordCount, assetCount), Toast.LENGTH_LONG).show();
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                        Toast.makeText(this, "导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    }
+                    }).start();
                 }
             }
     );
@@ -862,58 +835,20 @@ public class SettingsActivity extends AppCompatActivity {
      * 统一处理导入后的数据保存逻辑（资产、分类、账单），避免代码重复
      */
     private void processImportedData(BackupData data, String sourceName) {
-        int recordCount = 0;
-        int newAssetCount = 0;
-
-        // 1. 处理资产新增
-        List<AssetAccount> currentAssets = new ArrayList<>(allAssets);
-        if (data.assets != null && !data.assets.isEmpty()) {
-            for (AssetAccount a : data.assets) {
-                if (!isDuplicateAsset(a, currentAssets)) {
-                    a.id = 0; // 设为0以便数据库自动生成主键
-                    financeViewModel.addAsset(a);
-                    currentAssets.add(a);
-                    newAssetCount++;
+        new Thread(() -> {
+            BackupManager.ImportResult result = BackupManager.importBackupDataToDb(this, data, true);
+            runOnUiThread(() -> {
+                if (result.recordCount > 0) {
+                    String msg = "成功从" + sourceName + "导入 " + result.recordCount + " 条新账单";
+                    if (result.assetCount > 0) {
+                        msg += "\n自动创建了 " + result.assetCount + " 个新资产账户";
+                    }
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, "所有账单均已存在，或未找到有效数据", Toast.LENGTH_LONG).show();
                 }
-            }
-        }
-
-        // 2. 保存分类更新
-        if (data.expenseCategories != null && !data.expenseCategories.isEmpty()) {
-            CategoryManager.saveExpenseCategories(this, data.expenseCategories);
-        }
-        if (data.incomeCategories != null && !data.incomeCategories.isEmpty()) {
-            CategoryManager.saveIncomeCategories(this, data.incomeCategories);
-        }
-        if (data.subCategoryMap != null && !data.subCategoryMap.isEmpty()) {
-            for (Map.Entry<String, List<String>> entry : data.subCategoryMap.entrySet()) {
-                CategoryManager.saveSubCategories(this, entry.getKey(), entry.getValue());
-            }
-        }
-
-        // 3. 添加交易记录 (过滤重复)
-        List<Transaction> currentTxs = new ArrayList<>(allTransactions);
-        if (data.records != null && !data.records.isEmpty()) {
-            for (Transaction t : data.records) {
-                if (!isDuplicateTransaction(t, currentTxs)) {
-                    t.id = 0; // 设为0以便数据库自动生成主键
-                    financeViewModel.addTransaction(t);
-                    currentTxs.add(t);
-                    recordCount++;
-                }
-            }
-        }
-
-        // 4. 显示结果提示
-        if (recordCount > 0) {
-            String msg = "成功从" + sourceName + "导入 " + recordCount + " 条新账单";
-            if (newAssetCount > 0) {
-                msg += "\n自动创建了 " + newAssetCount + " 个新资产账户";
-            }
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-        } else {
-            Toast.makeText(this, "所有账单均已存在，或未找到有效数据", Toast.LENGTH_LONG).show();
-        }
+            });
+        }).start();
     }
 
     private final ActivityResultLauncher<String[]> importWeChatLauncher = registerForActivityResult(
