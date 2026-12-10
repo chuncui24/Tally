@@ -52,6 +52,15 @@
             android:name=".ui.AutoTrackLogActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.AutoTrackConfirmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@style/Theme.BudgetApp.AutoTrackOverlay"
+            android:windowSoftInputMode="adjustResize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.example.budgetapp.fileprovider"

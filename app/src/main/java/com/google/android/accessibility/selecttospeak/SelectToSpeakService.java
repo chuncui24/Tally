@@ -77,13 +77,15 @@ public class SelectToSpeakService extends AccessibilityService {
     private AssistantConfig config;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean isWindowShowing = false;
+    private static volatile boolean isWindowShowing = false;
+    private static View minimizedHandleView;
+    private static WindowManager minimizedWm;
     private View windowRootView;
     private View keepAliveView;
     private long lastRecordTime = 0;
     private String lastContentSignature = "";
 
-    private long lastWindowDismissTime = 0;
+    private static volatile long lastWindowDismissTime = 0;
 
     private String selectedSubCategory = null;
 
@@ -628,6 +630,94 @@ public class SelectToSpeakService extends AccessibilityService {
         }
 
         try {
+            dismissMinimizedHandle();
+            com.example.budgetapp.ui.AutoTrackConfirmState.getInstance()
+                    .reset(amount, type, category, note, matchedAssetId, initialSymbol, transactionTime);
+            isWindowShowing = true;
+
+            Intent intent = new Intent(this, com.example.budgetapp.ui.AutoTrackConfirmActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+            startActivity(intent);
+        } catch (Exception e) {
+            Log.e("AutoTrackService", "AutoTrackConfirmActivity start failed", e);
+            isWindowShowing = false;
+        }
+    }
+
+    public static void showMinimizedHandle(Context context) {
+        if (context == null) return;
+        Context appContext = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                dismissMinimizedHandle();
+                if (!Settings.canDrawOverlays(appContext)) return;
+
+                WindowManager wm = (WindowManager) appContext.getSystemService(WINDOW_SERVICE);
+                if (wm == null) return;
+
+                WindowManager.LayoutParams params = new WindowManager.LayoutParams();
+                params.type = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ?
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
+                params.format = PixelFormat.TRANSLUCENT;
+                params.width = WindowManager.LayoutParams.WRAP_CONTENT;
+                params.height = WindowManager.LayoutParams.WRAP_CONTENT;
+                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+                params.y = 0;
+
+                ContextThemeWrapper themeContext = new ContextThemeWrapper(appContext, R.style.Theme_BudgetApp);
+                View handleView = LayoutInflater.from(themeContext).inflate(R.layout.view_minimized_bottom_handle, null);
+                TextView tvLabel = handleView.findViewById(R.id.tv_window_minimized_label);
+                com.example.budgetapp.ui.AutoTrackConfirmState state = com.example.budgetapp.ui.AutoTrackConfirmState.getInstance();
+                if (tvLabel != null) {
+                    String amt = state.amountText != null ? state.amountText.trim() : "";
+                    SharedPreferences prefs = appContext.getSharedPreferences("app_prefs", MODE_PRIVATE);
+                    boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
+                    String sym = isCurrencyEnabled ? state.currencySymbol : "¥";
+                    tvLabel.setText(amt.isEmpty() ? "记一笔 · 点击展开" : ("记一笔 " + sym + amt + " · 点击展开"));
+                }
+
+                handleView.setOnClickListener(v -> {
+                    dismissMinimizedHandle();
+                    Intent intent = new Intent(appContext, com.example.budgetapp.ui.AutoTrackConfirmActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    appContext.startActivity(intent);
+                });
+
+                wm.addView(handleView, params);
+                minimizedWm = wm;
+                minimizedHandleView = handleView;
+            } catch (Exception e) {
+                Log.e("AutoTrackService", "Show minimized handle failed", e);
+            }
+        });
+    }
+
+    public static void dismissMinimizedHandle() {
+        if (minimizedWm != null && minimizedHandleView != null) {
+            try {
+                minimizedWm.removeView(minimizedHandleView);
+            } catch (Exception ignored) {
+            }
+        }
+        minimizedWm = null;
+        minimizedHandleView = null;
+    }
+
+    public static void dismissAutoTrackSession() {
+        dismissMinimizedHandle();
+        com.example.budgetapp.ui.AutoTrackConfirmState.getInstance().clear();
+        isWindowShowing = false;
+        lastWindowDismissTime = System.currentTimeMillis();
+    }
+
+    private void showConfirmWindowLegacyUnused(double amount, int type, String category, String note, int matchedAssetId, String initialSymbol, long transactionTime) {
+        SharedPreferences prefs = getSharedPreferences("app_prefs", MODE_PRIVATE);
+        boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
+        boolean isPhotoBackupEnabled = prefs.getBoolean("enable_photo_backup", false);
+
+        try {
             WindowManager windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
             WindowManager.LayoutParams params = new WindowManager.LayoutParams();
 
@@ -995,7 +1085,8 @@ public class SelectToSpeakService extends AccessibilityService {
     }
 
     /** null 与空串视为相等，用于比较二级分类是否被修改 */
-    private static boolean equalsNullSafe(String a, String b) {        String x = a == null ? "" : a;
+    private static boolean equalsNullSafe(String a, String b) {
+        String x = a == null ? "" : a;
         String y = b == null ? "" : b;
         return x.equals(y);
     }
@@ -1206,15 +1297,24 @@ public class SelectToSpeakService extends AccessibilityService {
     // 2. 修改现有的 saveToDatabase 方法（增加 long transactionTime 与 long ledgerId 参数）
     // 核心入库方法
     private void saveToDatabase(double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget, long ledgerId) {
+        saveTransactionToDatabase(getApplicationContext(), amount, type, category, subCategory, note, remark, assetId, currencySymbol, photoPath, transactionTime, targetObject, liabilityLoanType, excludeFromBudget, ledgerId, pendingLearnSource, pendingSuggestedCat, pendingSuggestedSub);
+    }
+
+    public static void saveTransactionToDatabase(Context context, double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget) {
+        saveTransactionToDatabase(context, amount, type, category, subCategory, note, remark, assetId, currencySymbol, photoPath, transactionTime, targetObject, liabilityLoanType, excludeFromBudget, 0L, null, null, null);
+    }
+
+    public static void saveTransactionToDatabase(Context context, double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget, long ledgerId, String learnSource, String suggestedCat, String suggestedSub) {
+        Context appContext = context.getApplicationContext();
         AppDatabase.databaseWriteExecutor.execute(() -> {
-            AppDatabase db = AppDatabase.getDatabase(getApplicationContext());
+            AppDatabase db = AppDatabase.getDatabase(appContext);
             if (ledgerId > 0L) {
                 com.example.budgetapp.database.LedgerEntity targetLedger = db.ledgerDao().getLedgerByIdSync(ledgerId);
                 if (targetLedger != null && targetLedger.isAaMode()) {
                     if (type == 0) {
                         com.example.budgetapp.aa.AaQuickRecordHelper.QuickAaInsertResult res =
                                 com.example.budgetapp.aa.AaQuickRecordHelper.insertQuickAaExpenseSync(
-                                        getApplicationContext(),
+                                        appContext,
                                         ledgerId,
                                         amount,
                                         category,
@@ -1229,7 +1329,7 @@ public class SelectToSpeakService extends AccessibilityService {
                                     "[AA·%s] 已记入 %.2f（%s买单·%d人均摊）",
                                     res.getLedgerName(), amount, res.getPayerName(), res.getMemberCount()
                             );
-                            handler.post(() -> Toast.makeText(getApplicationContext(), tip, Toast.LENGTH_SHORT).show());
+                            new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(appContext, tip, Toast.LENGTH_SHORT).show());
                         }
                         return;
                     }
@@ -1251,14 +1351,14 @@ public class SelectToSpeakService extends AccessibilityService {
             t.excludeFromBudget = excludeFromBudget;
             t.ledgerId = ledgerId > 0L
                     ? ledgerId
-                    : com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(getApplicationContext());
-            dao.insert(t);
+                    : com.example.budgetapp.util.LedgerManager.getDefaultLedgerIdSync(appContext);
+            db.transactionDao().insert(t);
 
             // 【向量分类】保存即学习（FR-5.5）：异步入队，失败静默，不影响记账
             try {
-                com.example.budgetapp.vector.VectorLearningQueue.get(getApplicationContext())
-                        .enqueueSaved(note, type, category, subCategory, pendingLearnSource, t.id,
-                                pendingSuggestedCat, pendingSuggestedSub);
+                com.example.budgetapp.vector.VectorLearningQueue.get(appContext)
+                        .enqueueSaved(note, type, category, subCategory, learnSource, t.id,
+                                suggestedCat, suggestedSub);
             } catch (Throwable e) {
                 Log.w("AutoTrackService", "enqueue vector sample failed", e);
             }
@@ -1322,10 +1422,10 @@ public class SelectToSpeakService extends AccessibilityService {
             }
 
             // 👇👇👇 一键刷新所有桌面小组件 👇👇👇
-            com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(getApplicationContext());
+            com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(appContext);
             
             // 触发 WebDAV 自动同步
-            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplicationContext());
+            com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(appContext);
 
         }); // 这里是 execute 的结尾大括号
     }
