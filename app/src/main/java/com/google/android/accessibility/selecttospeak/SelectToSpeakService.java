@@ -87,6 +87,22 @@ public class SelectToSpeakService extends AccessibilityService {
 
     private static volatile long lastWindowDismissTime = 0;
 
+    // 微信支付确认页（输密码/指纹前）静默缓存的付款方式，供后续“支付成功”页复用
+    private static final long WECHAT_PAYMENT_CACHE_TTL_MS = 60_000L;
+    private static final long WECHAT_RED_PACKET_VERIFY_TTL_MS = 30_000L;
+    private String lastWeChatPaymentMethod = "";
+    private String lastWeChatPaymentDetail = "";
+    private double lastWeChatPaymentAmount = -1;
+    private long lastWeChatPaymentTime = 0;
+
+    // 微信红包：先在确认弹窗静默记录金额与付款方式，仅在进入指纹/密码验证并完成离开弹窗后触发记账
+    private double pendingRedPacketAmount = -1;
+    private String pendingRedPacketAssetPrimary = "";
+    private String pendingRedPacketAssetDetail = "";
+    private long pendingRedPacketTime = 0;
+    private volatile boolean redPacketVerifyStarted = false;
+    private volatile long redPacketVerifyTime = 0;
+
     private String selectedSubCategory = null;
 
     // 【向量分类】本次弹窗的预测结果与样本来源，用于判断用户是否修正、决定学习权重
@@ -183,6 +199,9 @@ public class SelectToSpeakService extends AccessibilityService {
 
                 // ======= 微信专属页面拦截 =======
                 if ("com.tencent.mm".equals(packageName)) {
+                    // 静默缓存支付确认弹窗里的“付款方式”（不弹窗），供后续支付成功页匹配资产
+                    cacheWeChatPaymentMethodFromConfirmPage(rootNode);
+
                     // 0. 专门适配微信红包/支付特殊页面
                     if (handleWeChatRedPacketSpecialPage(rootNode)) return;
 
@@ -356,6 +375,14 @@ public class SelectToSpeakService extends AccessibilityService {
 
         if (config == null) config = new AssistantConfig(this);
         if (!config.isEnabled()) return;
+
+        if ("com.tencent.mm".equals(packageName) && !isWindowShowing) {
+            AccessibilityNodeInfo activeRoot = getRootInActiveWindow();
+            if (activeRoot != null) {
+                cacheWeChatPaymentMethodFromConfirmPage(activeRoot);
+            }
+            detectWeChatVerifyTransitionFromEvent(event);
+        }
 
         handler.removeCallbacks(scanRunnable);
         if (isWindowShowing) return;
@@ -1801,10 +1828,14 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
             }
 
-            // 3. 提取金额（兼容日志中的全角 ￥ 和半角 ¥）
-            if (text.contains("¥") || text.contains("￥")) {
+                    // 3. 提取金额（兼容日志中的全角 ￥ / 半角 ¥，以及 desc 或符号与数字拆分为相邻节点的情况）
+            String amountCheckContent = !text.isEmpty() ? text : desc;
+            if (amountCheckContent.contains("¥") || amountCheckContent.contains("￥")) {
                 try {
-                    String cleanAmount = text.replace("¥", "").replace("￥", "").replace(",", "").trim();
+                    String cleanAmount = amountCheckContent.replace("¥", "").replace("￥", "").replace(",", "").trim();
+                    if (cleanAmount.isEmpty()) {
+                        cleanAmount = findNextNonEmptyValue(allNodes, i).replace(",", "").trim();
+                    }
                     double parsedAmount = Double.parseDouble(cleanAmount);
                     if (parsedAmount > 0) {
                         amount = parsedAmount;
@@ -1838,8 +1869,8 @@ public class SelectToSpeakService extends AccessibilityService {
             SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
             final String recordIdentifier = sdf.format(new Date(now)) + " " + merchantInfo;
 
-            // 自动匹配资产账户
-            int autoAssetId = AutoAssetManager.matchAsset(this, "com.tencent.mm", "支付成功");
+            // 自动匹配资产账户（优先提取当前页支付方式，其次复用确认弹窗缓存的付款方式）
+            int autoAssetId = resolveWeChatPaySuccessAssetId(allNodes, amount);
 
             // 触发记账弹窗（type=0 为支出，默认分类这里设为“购物”或“餐饮”）
             handler.post(() -> showConfirmWindow(finalAmount, 0, "购物", recordIdentifier, autoAssetId, "¥"));
@@ -1848,6 +1879,312 @@ public class SelectToSpeakService extends AccessibilityService {
         }
 
         return false;
+    }
+
+    /**
+     * 快速检测输入 6 位密码末段 / 指纹弹窗事件，避免快速按键被 300ms scanRunnable 防抖吞掉。
+     */
+    private void detectWeChatVerifyTransitionFromEvent(AccessibilityEvent event) {
+        if (event == null) return;
+        long now = System.currentTimeMillis();
+        if (pendingRedPacketAmount <= 0 || (now - pendingRedPacketTime) > WECHAT_PAYMENT_CACHE_TTL_MS) {
+            return;
+        }
+
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            AccessibilityNodeInfo src = event.getSource();
+            if (src != null) {
+                try {
+                    String content = getNodeTextOrDesc(src);
+                    if ("关闭".equals(content) || "返回".equals(content)) {
+                        redPacketVerifyStarted = false;
+                        return;
+                    }
+                } finally {
+                    src.recycle();
+                }
+            }
+        }
+
+        CharSequence eventDesc = event.getContentDescription();
+        if (matchesVerifyTransitionText(eventDesc != null ? eventDesc.toString() : "")) {
+            redPacketVerifyStarted = true;
+            redPacketVerifyTime = now;
+            return;
+        }
+        if (event.getText() != null) {
+            for (CharSequence cs : event.getText()) {
+                if (cs != null && matchesVerifyTransitionText(cs.toString())) {
+                    redPacketVerifyStarted = true;
+                    redPacketVerifyTime = now;
+                    return;
+                }
+            }
+        }
+        AccessibilityNodeInfo source = event.getSource();
+        if (source != null) {
+            try {
+                String desc = source.getContentDescription() != null ? source.getContentDescription().toString() : "";
+                String text = source.getText() != null ? source.getText().toString() : "";
+                if (matchesVerifyTransitionText(desc) || matchesVerifyTransitionText(text)) {
+                    redPacketVerifyStarted = true;
+                    redPacketVerifyTime = now;
+                    return;
+                }
+            } finally {
+                source.recycle();
+            }
+        }
+
+        // 在数字键盘快速点击时，event.getSource() 是按键本身，直接轻量扫描当前窗口的密码框/指纹节点
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root != null) {
+            if (containsVerifyTransitionNode(root)) {
+                redPacketVerifyStarted = true;
+                redPacketVerifyTime = now;
+            }
+        }
+    }
+
+    private static boolean containsVerifyTransitionNode(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        String desc = node.getContentDescription() != null ? node.getContentDescription().toString() : "";
+        String text = node.getText() != null ? node.getText().toString() : "";
+        if (matchesVerifyTransitionText(desc) || matchesVerifyTransitionText(text)) {
+            return true;
+        }
+        int count = node.getChildCount();
+        for (int i = 0; i < count; i++) {
+            if (containsVerifyTransitionNode(node.getChild(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesVerifyTransitionText(String s) {
+        if (s == null || s.isEmpty()) return false;
+        if (s.contains("密码框") && (s.contains("已输入5位") || s.contains("已输入6位"))) {
+            return true;
+        }
+        return s.contains("请验证指纹") || s.contains("请验证面容");
+    }
+
+    /**
+     * 在微信“支付确认 / 输密码 / 指纹”弹窗静默提取并缓存付款方式与金额，不主动弹窗。
+     */
+    private void cacheWeChatPaymentMethodFromConfirmPage(AccessibilityNodeInfo root) {
+        if (root == null) return;
+        List<AccessibilityNodeInfo> allNodes = new ArrayList<>();
+        flattenNodes(root, allNodes);
+
+        boolean hasPaymentMethodLabel = false;
+        boolean hasConfirmAction = false;
+        boolean hasPaySuccessOrBillDetail = false;
+        boolean hasRedPacket = false;
+        boolean hasPasswordBox = false;
+        boolean hasPasswordVerifyProgress = false;
+        boolean hasFingerprintPrompt = false;
+        boolean hasPayActionButton = false;
+        String paymentMethod = "";
+        String paymentDetail = "";
+        double amount = -1;
+
+        for (int i = 0; i < allNodes.size(); i++) {
+            AccessibilityNodeInfo node = allNodes.get(i);
+            String text = node.getText() != null ? node.getText().toString().trim() : "";
+            String desc = node.getContentDescription() != null ? node.getContentDescription().toString().trim() : "";
+            String content = !text.isEmpty() ? text : desc;
+            if (content.isEmpty()) continue;
+
+            if ("支付成功".equals(content) || "交易单号".equals(content) || "商户单号".equals(content) || "转账单号".equals(content)) {
+                hasPaySuccessOrBillDetail = true;
+            }
+            if ("微信红包".equals(text) || "微信红包".equals(desc)) {
+                hasRedPacket = true;
+                hasConfirmAction = true;
+            }
+            if ("支付".equals(desc) || "支付".equals(text)) {
+                hasPayActionButton = true;
+                hasConfirmAction = true;
+            }
+            if ("使用密码".equals(content) || "使用指纹".equals(content) || "更改".equals(content)) {
+                hasConfirmAction = true;
+            }
+            if (desc.contains("密码框") || text.contains("密码框")) {
+                hasPasswordBox = true;
+                hasConfirmAction = true;
+                if (desc.contains("已输入5位") || desc.contains("已输入6位")) {
+                    hasPasswordVerifyProgress = true;
+                }
+            }
+            if ("请验证指纹".equals(content) || "请验证面容".equals(content)
+                    || content.contains("验证指纹") || content.contains("面容支付")) {
+                hasFingerprintPrompt = true;
+            }
+
+            if (desc.contains("付款方式") && desc.contains("已选择")) {
+                hasPaymentMethodLabel = true;
+                String cleanedDesc = cleanWeChatCardText(desc);
+                if (paymentDetail.isEmpty()) {
+                    paymentDetail = cleanedDesc;
+                }
+                if (paymentMethod.isEmpty()) {
+                    for (String part : desc.split(",")) {
+                        if (part.startsWith("已选择")) {
+                            paymentMethod = cleanWeChatCardText(part.replace("已选择", ""));
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ("付款方式".equals(content)) {
+                hasPaymentMethodLabel = true;
+                String candidate = findNextNonEmptyValue(allNodes, i, "更改", "更换", "使用", "付款方式", "支付方式");
+                if (!candidate.isEmpty()) {
+                    paymentMethod = cleanWeChatCardText(candidate);
+                    // 紧随卡名后的卡号/别名行（如 **** **** **** 0056 银联陈睿花嫁）
+                    String extraLine = findNextNonEmptyValue(allNodes, i + 1, "更改", "更换", paymentMethod);
+                    if (!extraLine.isEmpty() && (extraLine.contains("*") || extraLine.matches(".*\\d{4}.*"))) {
+                        paymentDetail = cleanWeChatCardText(paymentMethod + " " + extraLine);
+                    }
+                }
+            } else if (content.startsWith("付款方式：") || content.startsWith("付款方式:")) {
+                hasPaymentMethodLabel = true;
+                int colonIdx = Math.max(content.indexOf('：'), content.indexOf(':'));
+                if (colonIdx >= 0 && colonIdx + 1 < content.length()) {
+                    paymentMethod = cleanWeChatCardText(content.substring(colonIdx + 1).trim());
+                }
+            }
+
+            if (amount < 0 && (content.contains("¥") || content.contains("￥"))) {
+                Double parsed = parseWeChatBillAmount(content, true);
+                if (parsed != null && parsed > 0) {
+                    amount = parsed;
+                }
+            }
+        }
+
+        long now = System.currentTimeMillis();
+        // 仅在确认是微信收银台弹窗时才更新付款方式缓存，避免被商户 H5 页或账单页字段污染
+        if (!hasPaySuccessOrBillDetail && hasPaymentMethodLabel && hasConfirmAction && !paymentMethod.isEmpty()) {
+            lastWeChatPaymentMethod = paymentMethod;
+            lastWeChatPaymentDetail = paymentDetail;
+            lastWeChatPaymentAmount = amount;
+            lastWeChatPaymentTime = now;
+
+            if (hasRedPacket && amount > 0) {
+                pendingRedPacketAmount = amount;
+                pendingRedPacketAssetPrimary = paymentMethod;
+                pendingRedPacketAssetDetail = paymentDetail;
+                pendingRedPacketTime = now;
+
+                if (hasPasswordVerifyProgress) {
+                    redPacketVerifyStarted = true;
+                    redPacketVerifyTime = now;
+                }
+            }
+        }
+
+        if (hasFingerprintPrompt && !hasPayActionButton
+                && pendingRedPacketAmount > 0 && (now - pendingRedPacketTime) <= WECHAT_PAYMENT_CACHE_TTL_MS) {
+            redPacketVerifyStarted = true;
+            redPacketVerifyTime = now;
+        }
+    }
+
+    private static String cleanWeChatCardText(String raw) {
+        if (raw == null) return "";
+        return raw.replace("\u2060", "").replaceAll("\\s+", " ").trim();
+    }
+
+    private int matchWeChatAsset(String primaryKeyword, String detailKeyword) {
+        if (primaryKeyword != null && !primaryKeyword.isEmpty()) {
+            int id = AutoAssetManager.matchAsset(this, "com.tencent.mm", primaryKeyword);
+            if (id != -1) return id;
+        }
+        if (detailKeyword != null && !detailKeyword.isEmpty()) {
+            String compact = detailKeyword.replace(" ", "");
+            int id = AutoAssetManager.matchAsset(this, "com.tencent.mm", detailKeyword);
+            if (id != -1) return id;
+            return AutoAssetManager.matchAsset(this, "com.tencent.mm", compact);
+        }
+        return -1;
+    }
+
+    private int resolveWeChatPaySuccessAssetId(List<AccessibilityNodeInfo> allNodes, double amount) {
+        for (int i = 0; i < allNodes.size(); i++) {
+            String content = getNodeTextOrDesc(allNodes.get(i));
+            if ("支付方式".equals(content) || "付款方式".equals(content)) {
+                String val = cleanWeChatCardText(findNextNonEmptyValue(allNodes, i));
+                if (!val.isEmpty()) {
+                    int id = matchWeChatAsset(val, "");
+                    return id != -1 ? id : AutoAssetManager.matchAsset(this, "com.tencent.mm", val);
+                }
+            } else if (content.startsWith("支付方式：") || content.startsWith("支付方式:")
+                    || content.startsWith("付款方式：") || content.startsWith("付款方式:")) {
+                int colonIdx = Math.max(content.indexOf('：'), content.indexOf(':'));
+                if (colonIdx >= 0 && colonIdx + 1 < content.length()) {
+                    String val = cleanWeChatCardText(content.substring(colonIdx + 1).trim());
+                    if (!val.isEmpty()) {
+                        int id = matchWeChatAsset(val, "");
+                        return id != -1 ? id : AutoAssetManager.matchAsset(this, "com.tencent.mm", val);
+                    }
+                }
+            }
+        }
+
+        long now = System.currentTimeMillis();
+        if (!lastWeChatPaymentMethod.isEmpty()
+                && (now - lastWeChatPaymentTime) <= WECHAT_PAYMENT_CACHE_TTL_MS
+                && (lastWeChatPaymentAmount <= 0 || Math.abs(lastWeChatPaymentAmount - amount) < 0.01)) {
+            return matchWeChatAsset(lastWeChatPaymentMethod, lastWeChatPaymentDetail);
+        }
+        return AutoAssetManager.matchAsset(this, "com.tencent.mm", "支付成功");
+    }
+
+    private static String getNodeTextOrDesc(AccessibilityNodeInfo node) {
+        if (node == null) return "";
+        String text = node.getText() != null ? node.getText().toString().trim() : "";
+        if (!text.isEmpty()) return text;
+        return node.getContentDescription() != null ? node.getContentDescription().toString().trim() : "";
+    }
+
+    private static String findNextNonEmptyValue(List<AccessibilityNodeInfo> nodes, int startIndex, String... skipValues) {
+        for (int j = startIndex + 1; j < nodes.size() && j <= startIndex + 6; j++) {
+            String next = getNodeTextOrDesc(nodes.get(j));
+            if (next.isEmpty()) continue;
+            boolean skip = false;
+            for (String s : skipValues) {
+                if (s.equals(next)) {
+                    skip = true;
+                    break;
+                }
+            }
+            if (!skip) return next;
+        }
+        return "";
+    }
+
+    private static Double parseWeChatBillAmount(String content, boolean requireCurrencyOrSign) {
+        if (content == null) return null;
+        String trimmed = content.trim();
+        if (trimmed.isEmpty()) return null;
+        boolean hasCurrency = trimmed.contains("¥") || trimmed.contains("￥");
+        boolean hasSign = trimmed.startsWith("+") || trimmed.startsWith("-");
+        if (requireCurrencyOrSign && !hasCurrency && !hasSign) {
+            return null;
+        }
+        String normalized = trimmed.replace("¥", "").replace("￥", "").replace(",", "").trim();
+        if (!normalized.matches("^[-+]?\\d+(?:\\.\\d{1,2})?$")) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(normalized);
+        } catch (Exception e) {
+            return null;
+        }
     }
     /**
      * 【专版专杀】专门适配微信“待确认收款”页面
@@ -1952,17 +2289,19 @@ public class SelectToSpeakService extends AccessibilityService {
                 isBillDetailPage = true;
             }
 
-            // 2. 提取真实金额与收支状态
-            if (content.matches("^[-+]?\\d+\\.\\d{2}$") && amount == -1) {
-                try {
-                    double parsedAmount = Double.parseDouble(content);
-                    if (parsedAmount < 0) {
-                        type = 0;
-                        amount = Math.abs(parsedAmount);
-                    } else if (parsedAmount > 0) {
-                        type = 1;
-                        amount = parsedAmount;
-                    }
+            // 2. 提取真实金额与收支状态（账单详情金额为 [-+]?1,234.56 格式，不带 ¥，避免误匹配收银台底部页）
+            if (amount == -1 && content.matches("^[-+]?[0-9,]+\\.\\d{2}$")) {
+                Double parsedObj = parseWeChatBillAmount(content, false);
+                if (parsedObj != null && Math.abs(parsedObj) > 0) {
+                    try {
+                        double parsedAmount = parsedObj;
+                        if (parsedAmount < 0) {
+                            type = 0;
+                            amount = Math.abs(parsedAmount);
+                        } else if (parsedAmount > 0) {
+                            type = 1;
+                            amount = parsedAmount;
+                        }
 
                     // A. 向上寻找兜底备注 (跨越空节点)
                     for (int j = i - 1; j >= 0; j--) {
@@ -1993,6 +2332,7 @@ public class SelectToSpeakService extends AccessibilityService {
                         }
                     }
                 } catch (Exception e) {}
+                }
             }
 
             // 3. 定向提取 [商品] 后面的明细
@@ -2023,17 +2363,17 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
             }
 
-            // 5. 提取支付方式
-            if ("支付方式".equals(content) || "收款方式".equals(content) || "退款方式".equals(content)) {
-                for (int j = i + 1; j < allNodes.size(); j++) {
-                    AccessibilityNodeInfo nextNode = allNodes.get(j);
-                    String nextText = nextNode.getText() != null ? nextNode.getText().toString().trim() : "";
-                    String nextDesc = nextNode.getContentDescription() != null ? nextNode.getContentDescription().toString().trim() : "";
-                    String nextContent = !nextText.isEmpty() ? nextText : nextDesc;
-                    if (!nextContent.isEmpty()) {
-                        paymentMethod = nextContent;
-                        break;
-                    }
+            // 5. 提取支付方式（兼容“付款方式”及单节点冒号拼接）
+            if ("支付方式".equals(content) || "付款方式".equals(content) || "收款方式".equals(content) || "退款方式".equals(content)) {
+                String val = findNextNonEmptyValue(allNodes, i);
+                if (!val.isEmpty()) {
+                    paymentMethod = val;
+                }
+            } else if (content.startsWith("支付方式：") || content.startsWith("支付方式:")
+                    || content.startsWith("付款方式：") || content.startsWith("付款方式:")) {
+                int colonIdx = Math.max(content.indexOf('：'), content.indexOf(':'));
+                if (colonIdx >= 0 && colonIdx + 1 < content.length()) {
+                    paymentMethod = content.substring(colonIdx + 1).trim();
                 }
             }
 
@@ -2222,100 +2562,104 @@ public class SelectToSpeakService extends AccessibilityService {
     }
 
     /**
-     * 专门适配微信发红包时的“支付确认”弹窗页面
-     * 稳健版：锁定 "付款方式" 和 "微信红包"，全局提取金额，并通过 Desc 提取精准资产
+     * 专门适配微信发红包流程：
+     * 1. 在付款方式选择/确认页、密码输入页、指纹验证页期间绝不抢弹（返回 true 阻止后续通用扫描误触）；
+     * 2. 仅当经过指纹验证或输完密码并离开验证弹窗后，再弹出红包支出记账窗。
      */
     private boolean handleWeChatRedPacketSpecialPage(AccessibilityNodeInfo root) {
         if (root == null) return false;
 
         List<AccessibilityNodeInfo> allNodes = new ArrayList<>();
-        flattenNodes(root, allNodes); // 展平节点树
+        flattenNodes(root, allNodes);
 
-        boolean hasWeChatRedPacket = false;
-        boolean hasPaymentMethod = false;   // 核心页面特征锁
-        double amount = -1;
-        String assetName = "";
+        boolean hasPaymentMethod = false;
+        boolean hasConfirmAction = false;
+        boolean hasPasswordBox = false;
+        boolean hasFingerprintPrompt = false;
+        boolean hasCardSelectionSheet = false;
+        boolean hasPaySuccessOrBillDetail = false;
+        boolean hasRedPacketComposePage = false;
 
         for (int i = 0; i < allNodes.size(); i++) {
             AccessibilityNodeInfo node = allNodes.get(i);
             String text = node.getText() != null ? node.getText().toString().trim() : "";
             String desc = node.getContentDescription() != null ? node.getContentDescription().toString().trim() : "";
+            String content = !text.isEmpty() ? text : desc;
+            if (content.isEmpty()) continue;
 
-            // 1. 页面特征锁：必须存在 "付款方式" (这是支付确认弹窗最稳定的标志)
+            if ("支付成功".equals(content) || "交易单号".equals(content) || "商户单号".equals(content) || "转账单号".equals(content)) {
+                hasPaySuccessOrBillDetail = true;
+            }
+            if ("塞钱进红包".equals(content)) {
+                hasRedPacketComposePage = true;
+            }
             if ("付款方式".equals(text) || "付款方式".equals(desc) || desc.contains("付款方式,已选择")) {
                 hasPaymentMethod = true;
             }
-
-            // 2. 核心触发节点：严格匹配 "微信红包"
-            if ("微信红包".equals(text) || "微信红包".equals(desc)) {
-                hasWeChatRedPacket = true;
+            if ("支付".equals(desc) || "支付".equals(text) || "使用密码".equals(content)
+                    || "使用指纹".equals(content) || "更改".equals(content) || "微信红包".equals(content)) {
+                hasConfirmAction = true;
             }
-
-            // 3. 独立提取金额：支持从 Text 和 Desc 中抓取 ￥ 或 ¥
-            if (text.startsWith("￥") || text.startsWith("¥") || desc.startsWith("￥") || desc.startsWith("¥")) {
-                try {
-                    String cleanAmount = !text.isEmpty() ? text : desc;
-                    cleanAmount = cleanAmount.replace("￥", "").replace("¥", "").trim();
-                    double parsed = Double.parseDouble(cleanAmount);
-                    if (parsed > 0 && amount == -1) {
-                        amount = parsed;
-                    }
-                } catch (Exception e) {
-                    // 解析失败忽略
-                }
+            if (desc.contains("密码框") || text.contains("密码框")) {
+                hasPasswordBox = true;
             }
-
-            // 4. 【核心优化】：提取付款方式（如 "零钱" 或 "中国银行储蓄卡"）
-            // 方案 A：从 Button 的 Desc 中精准剥离 (如 "付款方式,已选择零钱,更改")
-            if (desc.contains("付款方式") && desc.contains("已选择") && desc.contains("更改")) {
-                try {
-                    String[] parts = desc.split(",");
-                    for (String part : parts) {
-                        if (part.startsWith("已选择")) {
-                            assetName = part.replace("已选择", "").trim();
-                        }
-                    }
-                } catch (Exception e) {}
+            if ("请验证指纹".equals(content) || "请验证面容".equals(content)
+                    || content.contains("验证指纹") || content.contains("面容支付")) {
+                hasFingerprintPrompt = true;
             }
-
-            // 方案 B：降级方案，寻找 "更改" 节点后面的文本
-            if (("更改".equals(text) || "更改".equals(desc)) && assetName.isEmpty()) {
-                if (i + 1 < allNodes.size()) {
-                    AccessibilityNodeInfo nextNode = allNodes.get(i + 1);
-                    String nextText = nextNode.getText() != null ? nextNode.getText().toString().trim() : "";
-                    if (!nextText.isEmpty()) {
-                        assetName = nextText; // 抓取到 "零钱"
-                    }
-                }
+            if (content.contains("选择付款方式") || content.contains("选择支付方式")
+                    || content.contains("优先使用") || "使用新卡付款".equals(content)) {
+                hasCardSelectionSheet = true;
             }
         }
 
-        // 【触发条件】：只要是支付弹窗(有付款方式)，且是发红包(有微信红包)，且抓到了金额，就触发
-        if (hasPaymentMethod && hasWeChatRedPacket && amount > 0) {
-            long now = System.currentTimeMillis();
+        // 只要当前仍处于微信支付选卡/输密码/指纹验证界面（且不是支付成功/账单详情页），直接拦截，绝不打断支付操作
+        boolean isActivePaymentConfirmSheet = !hasPaySuccessOrBillDetail && hasPaymentMethod && hasConfirmAction;
+        if (isActivePaymentConfirmSheet || hasPasswordBox || hasFingerprintPrompt || hasCardSelectionSheet) {
+            return true;
+        }
+
+        // 如果退回到了“塞钱进红包”编辑页，说明用户取消了发送，清空待触发标记
+        if (hasRedPacketComposePage) {
+            redPacketVerifyStarted = false;
+            pendingRedPacketAmount = -1;
+            pendingRedPacketAssetPrimary = "";
+            pendingRedPacketAssetDetail = "";
+            return false;
+        }
+
+        long now = System.currentTimeMillis();
+        if (redPacketVerifyStarted
+                && pendingRedPacketAmount > 0
+                && (now - redPacketVerifyTime) <= WECHAT_RED_PACKET_VERIFY_TTL_MS) {
+            double finalAmount = pendingRedPacketAmount;
+            String primaryAsset = pendingRedPacketAssetPrimary;
+            String detailAsset = pendingRedPacketAssetDetail;
+
+            redPacketVerifyStarted = false;
+            pendingRedPacketAmount = -1;
+            pendingRedPacketAssetPrimary = "";
+            pendingRedPacketAssetDetail = "";
+
             if (now - lastWindowDismissTime < 2500) return true;
 
-            if (assetName.isEmpty()) assetName = "微信支付";
-
-            // 防抖签名：加入刚才设置的 5分钟(300000)屏蔽，并加入资产名指纹
-            String signature = "confirm-" + amount + "-0-微信红包-" + assetName;
+            String signature = "confirm-" + finalAmount + "-0-微信红包-" + primaryAsset;
             if (now - lastRecordTime < 300000 && signature.equals(lastContentSignature)) return true;
 
             lastRecordTime = now;
             lastContentSignature = signature;
 
-            // 构造记录标识，替换 "auto" 为 "微信红包"
             SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
             final String timeNote = sdf.format(new Date(now)) + " 微信红包";
 
-            final double finalAmount = amount;
+            int autoAssetId = matchWeChatAsset(primaryAsset, detailAsset);
+            if (autoAssetId == -1) {
+                autoAssetId = AutoAssetManager.matchAsset(this, "com.tencent.mm", primaryAsset.isEmpty() ? "微信支付" : primaryAsset);
+            }
+            final int finalAssetId = autoAssetId;
 
-            // 自动匹配资产 (将提取出的 "零钱" 传入模糊匹配引擎)
-            int autoAssetId = AutoAssetManager.matchAsset(this, "com.tencent.mm", assetName);
-
-            // 触发记账弹窗（type: 0 代表支出，分类默认给 "红包"）
-            handler.post(() -> showConfirmWindow(finalAmount, 0, "红包", timeNote, autoAssetId, "¥"));
-
+            Log.i("AutoTrackService", "WeChat red packet triggered after verify: amount=" + finalAmount + ", asset=" + primaryAsset + ", assetId=" + finalAssetId);
+            handler.post(() -> showConfirmWindow(finalAmount, 0, "红包", timeNote, finalAssetId, "¥"));
             return true;
         }
 
@@ -2409,7 +2753,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
             }
 
-            // 3. 提取金额 (如："支出0.01元")
+            // 3. 提取金额 (兼容 "支出0.01元" / "-10.00" / "+10.00" / "10.00元" / 带千分位逗号)
             if (content.startsWith("支出") && content.endsWith("元")) {
                 try {
                     String cleanAmount = content.replace("支出", "").replace("元", "").replace(",", "").trim();
@@ -2422,19 +2766,33 @@ public class SelectToSpeakService extends AccessibilityService {
                     amount = Double.parseDouble(cleanAmount);
                     type = 1; // 收入
                 } catch (Exception e) {}
+            } else if (amount == -1 && content.matches("^[+-]?[0-9,]+(\\.\\d{1,2})?元$")) {
+                try {
+                    String cleanAmount = content.replace("元", "").replace("+", "").replace(",", "").trim();
+                    double parsed = Double.parseDouble(cleanAmount);
+                    type = (parsed < 0) ? 0 : (content.startsWith("+") ? 1 : 0);
+                    amount = Math.abs(parsed);
+                } catch (Exception e) {}
+            } else if (amount == -1 && content.matches("^[-+]?[0-9,]+\\.\\d{2}$")) {
+                try {
+                    String cleanAmount = content.replace("+", "").replace(",", "").trim();
+                    double parsed = Double.parseDouble(cleanAmount);
+                    type = (parsed < 0) ? 0 : (content.startsWith("+") ? 1 : 0);
+                    amount = Math.abs(parsed);
+                } catch (Exception e) {}
             }
 
             // 4. 提取支付方式
-            if ("付款方式".equals(content)) {
-                for (int j = i + 1; j < allNodes.size(); j++) {
-                    AccessibilityNodeInfo nextNode = allNodes.get(j);
-                    String nextText = nextNode.getText() != null ? nextNode.getText().toString().trim() : "";
-                    String nextDesc = nextNode.getContentDescription() != null ? nextNode.getContentDescription().toString().trim() : "";
-                    String nextContent = !nextText.isEmpty() ? nextText : nextDesc;
-                    if (!nextContent.isEmpty()) {
-                        paymentMethod = nextContent;
-                        break;
-                    }
+            if ("付款方式".equals(content) || "支付方式".equals(content)) {
+                String val = findNextNonEmptyValue(allNodes, i);
+                if (!val.isEmpty()) {
+                    paymentMethod = val;
+                }
+            } else if (content.startsWith("付款方式：") || content.startsWith("付款方式:")
+                    || content.startsWith("支付方式：") || content.startsWith("支付方式:")) {
+                int colonIdx = Math.max(content.indexOf('：'), content.indexOf(':'));
+                if (colonIdx >= 0 && colonIdx + 1 < content.length()) {
+                    paymentMethod = content.substring(colonIdx + 1).trim();
                 }
             }
 
@@ -2521,6 +2879,7 @@ public class SelectToSpeakService extends AccessibilityService {
         flattenNodes(root, allNodes); // 展平节点树
 
         boolean isPaySuccess = false;
+        boolean isTransferSuccess = false;
         String payeeName = "";
         String paymentMethod = "";
         double amount = -1;
@@ -2532,17 +2891,21 @@ public class SelectToSpeakService extends AccessibilityService {
 
             String content = !text.isEmpty() ? text : desc;
 
-            // 1. 识别“支付成功”页面特征
-            if ("支付成功".equals(content) || content.startsWith("支付成功")) {
+            // 1. 识别“支付成功 / 转账成功 / 付款成功”页面特征
+            if ("支付成功".equals(content) || content.startsWith("支付成功")
+                    || "付款成功".equals(content) || content.startsWith("付款成功")) {
                 isPaySuccess = true;
+            } else if ("转账成功".equals(content) || content.startsWith("转账成功")) {
+                isPaySuccess = true;
+                isTransferSuccess = true;
             }
 
-            // 2. 提取金额（在“支付成功”后出现的纯数字或带小数的数字，如 "4.83"）
+            // 2. 提取金额（兼容 "4.83" / "¥4.83" / "1,200.00元"）
             if (isPaySuccess && amount == -1) {
-                // 正则匹配：纯数字，可带1到2位小数
-                if (content.matches("^\\d+(\\.\\d{1,2})?$")) {
+                String normalizedAmt = content.replace("¥", "").replace("￥", "").replace("元", "").replace(",", "").trim();
+                if (normalizedAmt.matches("^\\d+(\\.\\d{1,2})?$")) {
                     try {
-                        amount = Double.parseDouble(content);
+                        amount = Double.parseDouble(normalizedAmt);
 
                         // 【核心修复】：没有“收款方”标签时，商户名紧跟在纯数字金额的后面
                         for (int j = i + 1; j < allNodes.size(); j++) {
@@ -2551,8 +2914,11 @@ public class SelectToSpeakService extends AccessibilityService {
                             String nextDesc = nextNode.getContentDescription() != null ? nextNode.getContentDescription().toString().trim() : "";
                             String nextContent = !nextText.isEmpty() ? nextText : nextDesc;
 
-                            // 排除空节点、以及带有 ￥、¥ 或 - 符号的优惠券金额干扰项
-                            if (!nextContent.isEmpty() && !nextContent.contains("￥") && !nextContent.contains("¥") && !nextContent.startsWith("-")) {
+                            // 排除空节点、标签节点、以及带有 ￥、¥ 或 - 符号的优惠券金额干扰项
+                            if (!nextContent.isEmpty() && !nextContent.contains("￥") && !nextContent.contains("¥")
+                                    && !nextContent.startsWith("-") && !"元".equals(nextContent)
+                                    && !"收款方".equals(nextContent) && !"付款方式".equals(nextContent)
+                                    && !"支付方式".equals(nextContent) && !"完成".equals(nextContent)) {
                                 payeeName = nextContent;
                                 break; // 抓到商户名立刻跳出
                             }
@@ -2563,18 +2929,17 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
             }
 
-            // 3. 提取资产来源 (付款方式)
-            if ("付款方式".equals(content)) {
-                // 向下遍历，跨过不可见的排版空节点，寻找第一个带有文字的真实节点
-                for (int j = i + 1; j < allNodes.size(); j++) {
-                    AccessibilityNodeInfo nextNode = allNodes.get(j);
-                    String nextText = nextNode.getText() != null ? nextNode.getText().toString().trim() : "";
-                    String nextDesc = nextNode.getContentDescription() != null ? nextNode.getContentDescription().toString().trim() : "";
-                    String nextContent = !nextText.isEmpty() ? nextText : nextDesc;
-                    if (!nextContent.isEmpty()) {
-                        paymentMethod = nextContent;
-                        break;
-                    }
+            // 3. 提取资产来源 (付款方式/支付方式)
+            if ("付款方式".equals(content) || "支付方式".equals(content)) {
+                String val = findNextNonEmptyValue(allNodes, i);
+                if (!val.isEmpty()) {
+                    paymentMethod = val;
+                }
+            } else if (content.startsWith("付款方式：") || content.startsWith("付款方式:")
+                    || content.startsWith("支付方式：") || content.startsWith("支付方式:")) {
+                int colonIdx = Math.max(content.indexOf('：'), content.indexOf(':'));
+                if (colonIdx >= 0 && colonIdx + 1 < content.length()) {
+                    paymentMethod = content.substring(colonIdx + 1).trim();
                 }
             }
 
@@ -2598,8 +2963,8 @@ public class SelectToSpeakService extends AccessibilityService {
             long now = System.currentTimeMillis();
             if (now - lastWindowDismissTime < 2500) return true;
 
-            // 确定备注内容（如果没抓到收款方，兜底使用"支付宝支付"）
-            final String finalPayee = payeeName.isEmpty() ? "支付宝支付" : payeeName;
+            // 确定备注内容（如果没抓到收款方，兜底使用"支付宝转账"/"支付宝支付"）
+            final String finalPayee = payeeName.isEmpty() ? (isTransferSuccess ? "支付宝转账" : "支付宝支付") : payeeName;
             final double finalAmount = amount;
 
             // 防止在页面停留时重复触发弹窗 (5分钟防抖)
@@ -2613,9 +2978,9 @@ public class SelectToSpeakService extends AccessibilityService {
             SimpleDateFormat sdf = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
             final String recordIdentifier = sdf.format(new Date(now)) + " " + finalPayee;
 
-            // 智能分类：带有餐饮相关字眼的自动判定为"餐饮"
-            String defaultCategory = "购物";
-            if (finalPayee.contains("麻辣烫") || finalPayee.contains("店") || finalPayee.contains("餐饮") || finalPayee.contains("吃") || finalPayee.contains("食") || finalPayee.contains("外卖")) {
+            // 智能分类：转账页默认为“转账”，带有餐饮相关字眼的自动判定为"餐饮"
+            String defaultCategory = isTransferSuccess ? "转账" : "购物";
+            if (!isTransferSuccess && (finalPayee.contains("麻辣烫") || finalPayee.contains("店") || finalPayee.contains("餐饮") || finalPayee.contains("吃") || finalPayee.contains("食") || finalPayee.contains("外卖"))) {
                 defaultCategory = "餐饮";
             }
 
@@ -3256,7 +3621,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 defaultCategory = "餐饮";
             }
 
-            int autoAssetId = AutoAssetManager.matchAsset(this, "com.tencent.mm", "支付成功");
+            int autoAssetId = resolveWeChatPaySuccessAssetId(allNodes, amount);
 
             final String finalCategory = defaultCategory;
             handler.post(() -> showConfirmWindow(finalAmount, 0, finalCategory, recordIdentifier, autoAssetId, "¥", finalTimestamp));
