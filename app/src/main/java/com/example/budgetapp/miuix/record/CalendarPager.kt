@@ -64,6 +64,8 @@ private val referenceStart = LocalDate.of(2000, 1, 3)
 private val referenceMonth = YearMonth.from(referenceStart)
 private const val referencePage = 12_000
 private const val pageCount = 24_001
+private val calendarCellShape = RoundedCornerShape(11.dp)
+private val calendarCellCorner = 11.dp
 internal val recordCalendarMonths = referenceMonth.minusMonths(referencePage.toLong())..
     referenceMonth.plusMonths((pageCount - 1 - referencePage).toLong())
 
@@ -136,13 +138,15 @@ internal fun CalendarPager(
     onSelectDate: (LocalDate) -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
-        // Keep both pagers prepared so crossing the week anchor never creates an empty grid.
+        // Only keep the weekly pager mounted when in week mode or folding toward week mode.
         CalendarPages(
             motion, false, !weekly, selection, today, data, filter, onPageDate, onSelectDate
         )
-        CalendarPages(
-            motion, true, weekly, selection, today, data, filter, onPageDate, onSelectDate
-        )
+        if (weekly || motion.fold > 0.02f) {
+            CalendarPages(
+                motion, true, weekly, selection, today, data, filter, onPageDate, onSelectDate
+            )
+        }
     }
 }
 
@@ -165,6 +169,8 @@ private fun CalendarPages(
         !state.isScrollInProgress && state.settledPage == index
     val activeDate by rememberUpdatedState(selectedDate)
     val selectPage by rememberUpdatedState(onPageDate)
+    val currentOnSelectDate by rememberUpdatedState(onSelectDate)
+    val stableOnSelectDate = remember { { date: LocalDate -> currentOnSelectDate(date) } }
     val isVisible by rememberUpdatedState(visible)
     LaunchedEffect(index, state) {
         if (state.settledPage != index) state.scrollToPage(index)
@@ -316,10 +322,12 @@ private fun CalendarDay(
         else -> summary?.balance
     } ?: 0.0
     val showAmount = abs(amount) > 0.001
-    val secondary = when {
-        !showAmount -> lunar
-        filter == 4 -> String.format(Locale.US, "%.1fh", amount)
-        else -> String.format(Locale.US, "%.2f", amount).let { if (it.length <= 6) it else it.substringBefore('.') }
+    val secondary = remember(showAmount, filter, amount, lunar) {
+        when {
+            !showAmount -> lunar
+            filter == 4 -> String.format(Locale.US, "%.1fh", amount)
+            else -> String.format(Locale.US, "%.2f", amount).let { if (it.length <= 6) it else it.substringBefore('.') }
+        }
     }
     val primaryColor = when {
         isToday -> onAccent

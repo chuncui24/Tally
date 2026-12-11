@@ -378,9 +378,13 @@ class MiuixRecordPage(
         }
         val month = YearMonth.from(selectedDate)
         val zone = ZoneId.systemDefault()
-        // Preload the visible grids of the neighboring months for horizontal paging.
-        val firstDay = monthGridStart(month.minusMonths(1))
-        val endDay = monthGridStart(month.plusMonths(1)).plusWeeks(monthRows(month.plusMonths(1)).toLong())
+        // Keep a 7-month preloaded window and only re-center when nearing the edge so swiping avoids Room/lunar rebuilds.
+        var anchorMonth by remember { mutableStateOf(month) }
+        if (ChronoUnit.MONTHS.between(anchorMonth, month) !in -2L..2L) {
+            anchorMonth = month
+        }
+        val firstDay = monthGridStart(anchorMonth.minusMonths(3))
+        val endDay = monthGridStart(anchorMonth.plusMonths(3)).plusWeeks(monthRows(anchorMonth.plusMonths(3)).toLong())
         val source = remember(firstDay, endDay, zone) {
             viewModel.observeTransactionsInRange(
                 firstDay.atStartOfDay(zone).toInstant().toEpochMilli(),

@@ -182,6 +182,22 @@ public class SettingsActivity extends AppCompatActivity {
             }
     );
 
+    private final ActivityResultLauncher<String[]> importXiaoXingLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) {
+                    try {
+                        if (financeViewModel == null) return;
+                        BackupData data = BackupManager.importFromXiaoXing(this, uri, allAssets);
+                        processImportedData(data, "小星记账");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        Toast.makeText(this, "小星记账导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }
+            }
+    );
+
     private boolean isDuplicateTransaction(Transaction newTx, List<Transaction> existingList) {
         if (existingList == null || existingList.isEmpty()) return false;
         for (Transaction ext : existingList) {
@@ -1067,6 +1083,14 @@ public class SettingsActivity extends AppCompatActivity {
             case "import_feiya":
                 importFeiyaLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
                 break;
+            case "import_xiaoxing":
+                importXiaoXingLauncher.launch(new String[]{
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel",
+                        "text/csv",
+                        "text/plain",
+                        "*/*"});
+                break;
             case "import_verifin":
                 importVerifinLauncher.launch(new String[]{
                         "application/zip", "application/x-zip-compressed",
@@ -1119,6 +1143,20 @@ public class SettingsActivity extends AppCompatActivity {
             });
             dialog.dismiss();
         });
+
+        View tvImportXiaoXing = view.findViewById(R.id.tv_import_xiaoxing);
+        if (tvImportXiaoXing != null) {
+            tvImportXiaoXing.setOnClickListener(v -> {
+                importXiaoXingLauncher.launch(new String[]{
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel",
+                        "text/csv",
+                        "text/plain",
+                        "*/*"
+                });
+                dialog.dismiss();
+            });
+        }
 
         view.findViewById(R.id.tv_export).setOnClickListener(v -> {
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());

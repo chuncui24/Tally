@@ -167,6 +167,7 @@ fun MiuixBackupRestorePage(
                     SuperArrow(title = "咔皮记账 (xlsx)", onClick = { onAction("import_kapi") })
                     SuperArrow(title = "小青账 (CSV)", onClick = { onAction("import_xiaoqing") })
                     SuperArrow(title = "飞鸭记账 (CSV)", onClick = { onAction("import_feiya") })
+                    SuperArrow(title = "小星记账 (xlsx/xls/CSV)", onClick = { onAction("import_xiaoxing") })
                     SuperArrow(title = "Verifin (Zip/JSON)", onClick = { onAction("import_verifin") })
                 }
             }

@@ -159,8 +159,8 @@ dependencies {
 
     implementation("com.caverock:androidsvg-aar:1.4")
 
-    // 9. 本地文本向量推理（无障碍智能分类）
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    // 9. 本地文本向量推理（无障碍智能分类，1.22.0 起支持 16KB 页对齐）
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 
     // 10. LSPosed / Xposed Hook API（仅编译期依赖，零体积开销）
     compileOnly("de.robv.android.xposed:api:82")
