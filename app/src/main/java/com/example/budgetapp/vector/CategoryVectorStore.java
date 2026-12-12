@@ -222,6 +222,7 @@ public final class CategoryVectorStore {
             if (cats == null) continue;
             for (String cat : cats) {
                 if (cat == null || cat.isEmpty()) continue;
+                if (SampleFilter.isExcludedChannelCategory(cat)) continue;
                 // 一级锚点
                 float[] v1 = embedder.embedSync(cat);
                 if (v1 != null) {

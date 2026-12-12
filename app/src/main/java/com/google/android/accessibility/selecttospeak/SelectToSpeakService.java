@@ -78,12 +78,13 @@ public class SelectToSpeakService extends AccessibilityService {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private static volatile boolean isWindowShowing = false;
-    private static View minimizedHandleView;
-    private static WindowManager minimizedWm;
+    private static volatile boolean isConfirmActivityVisible = false;
+    private static volatile long lastWindowLaunchTime = 0;
+    private volatile boolean scanPending = false;
     private View windowRootView;
     private View keepAliveView;
     private long lastRecordTime = 0;
-    private String lastContentSignature = "";
+    private static volatile String lastContentSignature = "";
 
     private static volatile long lastWindowDismissTime = 0;
 
@@ -134,6 +135,7 @@ public class SelectToSpeakService extends AccessibilityService {
     private final Runnable scanRunnable = new Runnable() {
         @Override
         public void run() {
+            scanPending = false;
             try {
                 if (config != null && !config.isEnabled()) return;
 
@@ -384,10 +386,22 @@ public class SelectToSpeakService extends AccessibilityService {
             detectWeChatVerifyTransitionFromEvent(event);
         }
 
-        handler.removeCallbacks(scanRunnable);
-        if (isWindowShowing) return;
+        if (isWindowShowing) {
+            boolean actuallyActive = isConfirmActivityVisible
+                    || com.example.budgetapp.ui.MinimizedAutoTrackHandle.isShowing()
+                    || (System.currentTimeMillis() - lastWindowLaunchTime) < 1500L;
+            if (actuallyActive) {
+                return;
+            }
+            // 自愈：若弹窗 Activity 已被系统/手势划掉但未触发回调，自动释放锁
+            isWindowShowing = false;
+            com.example.budgetapp.ui.AutoTrackConfirmState.getInstance().clear();
+        }
 
-        handler.postDelayed(scanRunnable, 300);
+        if (!scanPending) {
+            scanPending = true;
+            handler.postDelayed(scanRunnable, 150);
+        }
     }
 
     private void scanAndAnalyze(AccessibilityNodeInfo node, String currentPackageName) {
@@ -661,6 +675,7 @@ public class SelectToSpeakService extends AccessibilityService {
             com.example.budgetapp.ui.AutoTrackConfirmState.getInstance()
                     .reset(amount, type, category, note, matchedAssetId, initialSymbol, transactionTime);
             isWindowShowing = true;
+            lastWindowLaunchTime = System.currentTimeMillis();
 
             Intent intent = new Intent(this, com.example.budgetapp.ui.AutoTrackConfirmActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
@@ -674,68 +689,53 @@ public class SelectToSpeakService extends AccessibilityService {
     public static void showMinimizedHandle(Context context) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
-        new Handler(Looper.getMainLooper()).post(() -> {
-            try {
-                dismissMinimizedHandle();
-                if (!Settings.canDrawOverlays(appContext)) return;
-
-                WindowManager wm = (WindowManager) appContext.getSystemService(WINDOW_SERVICE);
-                if (wm == null) return;
-
-                WindowManager.LayoutParams params = new WindowManager.LayoutParams();
-                params.type = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ?
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY : WindowManager.LayoutParams.TYPE_PHONE;
-                params.format = PixelFormat.TRANSLUCENT;
-                params.width = WindowManager.LayoutParams.WRAP_CONTENT;
-                params.height = WindowManager.LayoutParams.WRAP_CONTENT;
-                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
-                params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-                params.y = 0;
-
-                ContextThemeWrapper themeContext = new ContextThemeWrapper(appContext, R.style.Theme_BudgetApp);
-                View handleView = LayoutInflater.from(themeContext).inflate(R.layout.view_minimized_bottom_handle, null);
-                TextView tvLabel = handleView.findViewById(R.id.tv_window_minimized_label);
-                com.example.budgetapp.ui.AutoTrackConfirmState state = com.example.budgetapp.ui.AutoTrackConfirmState.getInstance();
-                if (tvLabel != null) {
-                    String amt = state.amountText != null ? state.amountText.trim() : "";
-                    SharedPreferences prefs = appContext.getSharedPreferences("app_prefs", MODE_PRIVATE);
-                    boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
-                    String sym = isCurrencyEnabled ? state.currencySymbol : "¥";
-                    tvLabel.setText(amt.isEmpty() ? "记一笔 · 点击展开" : ("记一笔 " + sym + amt + " · 点击展开"));
-                }
-
-                handleView.setOnClickListener(v -> {
-                    dismissMinimizedHandle();
+        com.example.budgetapp.ui.AutoTrackConfirmState state = com.example.budgetapp.ui.AutoTrackConfirmState.getInstance();
+        String amt = state.amountText != null ? state.amountText.trim() : "";
+        String amountDisplay = "";
+        if (!amt.isEmpty()) {
+            SharedPreferences prefs = appContext.getSharedPreferences("app_prefs", MODE_PRIVATE);
+            boolean isCurrencyEnabled = prefs.getBoolean("enable_currency", false);
+            String sym = isCurrencyEnabled ? state.currencySymbol : "¥";
+            amountDisplay = sym + amt;
+        }
+        String leafCategory = !android.text.TextUtils.isEmpty(state.subCategory)
+                ? state.subCategory.trim()
+                : (!android.text.TextUtils.isEmpty(state.category) ? state.category.trim() : "");
+        if (!leafCategory.isEmpty()) {
+            amountDisplay = amountDisplay.isEmpty()
+                    ? leafCategory
+                    : (amountDisplay + " · " + leafCategory);
+        }
+        com.example.budgetapp.ui.MinimizedAutoTrackHandle.show(
+                appContext,
+                amountDisplay,
+                () -> {
                     Intent intent = new Intent(appContext, com.example.budgetapp.ui.AutoTrackConfirmActivity.class);
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    intent.putExtra("extra_from_peek", true);
                     appContext.startActivity(intent);
-                });
-
-                wm.addView(handleView, params);
-                minimizedWm = wm;
-                minimizedHandleView = handleView;
-            } catch (Exception e) {
-                Log.e("AutoTrackService", "Show minimized handle failed", e);
-            }
-        });
+                },
+                SelectToSpeakService::dismissAutoTrackSession
+        );
     }
 
     public static void dismissMinimizedHandle() {
-        if (minimizedWm != null && minimizedHandleView != null) {
-            try {
-                minimizedWm.removeView(minimizedHandleView);
-            } catch (Exception ignored) {
-            }
-        }
-        minimizedWm = null;
-        minimizedHandleView = null;
+        com.example.budgetapp.ui.MinimizedAutoTrackHandle.dismiss();
+    }
+
+    public static void setConfirmActivityVisible(boolean visible) {
+        isConfirmActivityVisible = visible;
+    }
+
+    public static void clearLastContentSignature() {
+        lastContentSignature = "";
     }
 
     public static void dismissAutoTrackSession() {
         dismissMinimizedHandle();
         com.example.budgetapp.ui.AutoTrackConfirmState.getInstance().clear();
         isWindowShowing = false;
+        isConfirmActivityVisible = false;
         lastWindowDismissTime = System.currentTimeMillis();
     }
 
@@ -776,6 +776,7 @@ public class SelectToSpeakService extends AccessibilityService {
             }
 
             isWindowShowing = true;
+            lastWindowLaunchTime = System.currentTimeMillis();
 
             EditText etAmount = floatView.findViewById(R.id.et_window_amount);
             Button btnCurrency = floatView.findViewById(R.id.btn_window_currency);

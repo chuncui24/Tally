@@ -5,6 +5,7 @@ import android.content.Context;
 import com.example.budgetapp.util.CategoryManager;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,11 +39,23 @@ public final class SampleFilter {
             "转账", "借入", "借出", "资产互转", "自动续费"
     ));
 
+    /** 支付渠道/账户名，不作为消费分类参与样本学习或锚点构建 */
+    public static final Set<String> EXCLUDED_CHANNEL_CATEGORIES = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList(
+                    "微信", "支付宝", "微信支付", "零钱", "零钱通", "余额宝", "花呗", "银行卡"
+            ))
+    );
+
     private SampleFilter() {
     }
 
     public static boolean isFixedScene(String category) {
         return category != null && FIXED_SCENES.contains(category.trim());
+    }
+
+    public static boolean isExcludedChannelCategory(String category) {
+        if (category == null) return false;
+        return EXCLUDED_CHANNEL_CATEGORIES.contains(category.trim());
     }
 
     /**
@@ -85,6 +98,7 @@ public final class SampleFilter {
 
     public static boolean isCategoryValid(Context ctx, String category, int type) {
         if (category == null || category.isEmpty()) return false;
+        if (isExcludedChannelCategory(category)) return false;
         List<String> list = (type == 1)
                 ? CategoryManager.getIncomeCategories(ctx)
                 : CategoryManager.getExpenseCategories(ctx);

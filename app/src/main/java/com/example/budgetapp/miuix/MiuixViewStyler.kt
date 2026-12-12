@@ -278,7 +278,7 @@ object MiuixViewStyler {
     @JvmStatic
     fun applyToActivity(activity: Activity) {
         if (!ThemeConfig.isMiuixMode(activity)) return
-        if (activity is MainActivity) return
+        if (activity is MainActivity || activity is com.example.budgetapp.ui.AutoTrackConfirmActivity) return
         val contentParent = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         val root = contentParent.getChildAt(0) ?: return
         // Skip activities already rendered via Miuix ComposeView

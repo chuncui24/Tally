@@ -19,6 +19,7 @@ public class AutoTrackConfirmState {
     public String photoPath = null;
     public long transactionTime = 0L;
     public boolean excludeFromBudget = false;
+    public boolean isReimbursable = false;
 
     private static AutoTrackConfirmState instance;
 
@@ -46,6 +47,7 @@ public class AutoTrackConfirmState {
         this.photoPath = null;
         this.transactionTime = transactionTime;
         this.excludeFromBudget = false;
+        this.isReimbursable = false;
     }
 
     public synchronized void clear() {

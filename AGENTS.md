@@ -94,6 +94,14 @@ app/app/src/main/java/com/example/budgetapp/
 - Activity 用于独立功能页面
 - 使用 Material Design 组件
 
+### Miuix 与自动记账弹窗约定
+- `MyApplication.onActivityStarted()` 会全局调用 `MiuixViewStyler.applyToActivity()`，会覆写透明 Activity 的根背景并重绘子 View。需要自定义半透明遮罩的弹窗 Activity（如 `AutoTrackConfirmActivity`）必须在 `applyToActivity()` 中跳过。
+- `CustomHighlightEditText` 会在 `onAttachedToWindow()` 调用 `MiuixViewStyler.styleEditTextIfMiuix()`；需要无边框/自定义样式的输入框须设置 `editText.setTag(R.id.tag_miuix_text_styled, true)` 并清空背景。
+- 弹窗内次级对话框优先使用 `MiuixDialogHelper`（如 `showTextInputDialog`）的 Compose Miuix 实现，不要直接用原生 `AlertDialog.Builder`，以保持明暗主题与玻璃效果一致。
+- BottomSheet 遮罩层（`view_window_scrim`）与卡片容器（`card_window_container`）应为兄弟节点；拖拽、收起、展开动画只调整遮罩层 alpha，避免整张卡片跟着变透明。
+- 保持 `window_confirm_transaction.xml` 原样，供 `QuickAddTileService` 和 `FloatingConfirmWindowHelper` 复用。
+- 支付渠道词（`微信`、`支付宝`、`微信支付`、`零钱`、`零钱通`、`余额宝`、`花呗`、`银行卡`）需通过 `SampleFilter.isExcludedChannelCategory()` 排除，防止向量学习把渠道写入消费分类。
+
 ### WebDAV 自动同步规范
 - 自动同步开关保存在 SharedPreferences (`webdav_prefs`, key: `webdav_auto_sync`)
 - 使用 `BackupManager.triggerAutoUploadIfEnabled(Context)` 触发自动上传
@@ -147,6 +155,8 @@ com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(context);
 3. **编码实现**: 按照规范编写代码
 4. **测试验证**: 功能测试和问题修复
 5. **代码提交**: 提交代码并更新文档
+
+> 不主动向上游仓库发起 PR，由开发者定期批量提交；本地 `build.cmd` 与 `gradle.properties` 不纳入 git 提交。
 
 ## 构建和运行
 
