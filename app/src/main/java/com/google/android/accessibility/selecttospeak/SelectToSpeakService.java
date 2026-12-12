@@ -1329,10 +1329,10 @@ public class SelectToSpeakService extends AccessibilityService {
     }
 
     public static void saveTransactionToDatabase(Context context, double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget) {
-        saveTransactionToDatabase(context, amount, type, category, subCategory, note, remark, assetId, currencySymbol, photoPath, transactionTime, targetObject, liabilityLoanType, excludeFromBudget, 0L, null, null, null);
+        saveTransactionToDatabase(context, amount, type, category, subCategory, note, remark, assetId, currencySymbol, photoPath, transactionTime, targetObject, liabilityLoanType, excludeFromBudget, 0L, 0, null, null);
     }
 
-    public static void saveTransactionToDatabase(Context context, double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget, long ledgerId, String learnSource, String suggestedCat, String suggestedSub) {
+    public static void saveTransactionToDatabase(Context context, double amount, int type, String category, String subCategory, String note, String remark, int assetId, String currencySymbol, String photoPath, long transactionTime, String targetObject, int liabilityLoanType, boolean excludeFromBudget, long ledgerId, int learnSource, String suggestedCat, String suggestedSub) {
         Context appContext = context.getApplicationContext();
         AppDatabase.databaseWriteExecutor.execute(() -> {
             AppDatabase db = AppDatabase.getDatabase(appContext);
