@@ -51,6 +51,13 @@ import com.example.budgetapp.ai.ScreenshotOcrHelper;
 import com.example.budgetapp.ai.TransactionDraft;
 import com.example.budgetapp.database.AppDatabase;
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.miuix.AiChatMessageKind;
+import com.example.budgetapp.miuix.AiChatUiItem;
+import com.example.budgetapp.miuix.AiDraftCardItem;
+import com.example.budgetapp.miuix.MiuixAiChatCallbacks;
+import com.example.budgetapp.miuix.MiuixAiChatEntry;
+import com.example.budgetapp.miuix.MiuixAiChatState;
+import com.example.budgetapp.miuix.MiuixOs4SystemBars;
 import com.example.budgetapp.util.AssistantConfig;
 import com.example.budgetapp.util.CategoryManager;
 import com.example.budgetapp.util.ScreenshotAutoSaveManager;
@@ -81,20 +88,8 @@ public class AiChatActivity extends AppCompatActivity {
 
     private static final String WELCOME_MESSAGE = "可以直接记账（输入、语音或发支付截图），也可以直接向我查账、问预算和资产情况。";
 
-    private RecyclerView rvChat;
-    private EditText etInput;
-    private ImageButton btnVoice;
-    private ImageButton btnImage;
-    private ImageButton btnSend;
-    private ImageButton btnClearHistory;
-    private LinearLayout layoutTopNav;
-    private LinearLayout layoutBottomInput;
+    private final MiuixAiChatState chatState = new MiuixAiChatState();
     private boolean isRestoringHistory = false;
-    
-    // 语音录制遮罩层
-    private FrameLayout voiceRecordingOverlay;
-    private TextView tvRecordingHint;
-    private TextView tvCancelHint;
 
     // --- 内部录音专用的变量 ---
     private android.media.MediaRecorder mediaRecorder;
@@ -103,7 +98,6 @@ public class AiChatActivity extends AppCompatActivity {
 
     private final List<ChatMessage> chatMessages = new ArrayList<>();
     private final List<String[]> recentQaHistory = new ArrayList<>();
-    private ChatAdapter chatAdapter;
     private FinanceViewModel financeViewModel;
     private AiAccountingClient aiClient;
     private AiConfig aiConfig;
@@ -121,7 +115,7 @@ public class AiChatActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setupStatusBarImmersion();
-        setContentView(R.layout.activity_ai_chat);
+        MiuixOs4SystemBars.apply(this);
 
         aiClient = new AiAccountingClient();
         aiConfig = AiConfig.load(this);
@@ -129,99 +123,88 @@ public class AiChatActivity extends AppCompatActivity {
         ocrHelper = new ScreenshotOcrHelper();
         screenshotAutoSaveManager = new ScreenshotAutoSaveManager(this);
 
-        layoutTopNav = findViewById(R.id.layout_top_nav);
-        layoutBottomInput = findViewById(R.id.layout_bottom_input);
-        rvChat = findViewById(R.id.rv_chat);
-        etInput = findViewById(R.id.et_chat_input);
-        btnVoice = findViewById(R.id.btn_voice_input);
-        btnImage = findViewById(R.id.btn_image_input);
-        btnSend = findViewById(R.id.btn_send);
-
-        btnClearHistory = findViewById(R.id.btn_clear_history);
-        if (btnClearHistory != null) {
-            btnClearHistory.setOnClickListener(v -> confirmClearChatHistory());
-        }
-        findViewById(R.id.btn_ai_settings).setOnClickListener(v ->
-                startActivity(new Intent(this, AiSettingActivity.class)));
-        
-        voiceRecordingOverlay = findViewById(R.id.voice_recording_overlay);
-        tvRecordingHint = findViewById(R.id.tv_recording_hint);
-        tvCancelHint = findViewById(R.id.tv_cancel_hint);
-
-        setupWindowInsets();
-        setupInputElevationEffect();
         setupLaunchers();
-        com.example.budgetapp.miuix.MiuixViewStyler.applyToAiChatActivity(this);
         updateClearHistoryButtonVisibility();
 
         financeViewModel = new ViewModelProvider(this).get(FinanceViewModel.class);
-        chatAdapter = new ChatAdapter();
-        LinearLayoutManager layoutManager = new LinearLayoutManager(this);
-        layoutManager.setStackFromEnd(true);
-        rvChat.setLayoutManager(layoutManager);
-        rvChat.setAdapter(chatAdapter);
-
-        initInitialMessages();
-
-        btnSend.setOnClickListener(v -> {
-            String text = etInput.getText().toString().trim();
-            if (text.isEmpty()) {
-                return;
+        MiuixAiChatEntry.attach(this, financeViewModel, chatState, new MiuixAiChatCallbacks() {
+            @Override
+            public void onSendText(@NonNull String text) {
+                removePresetQuestionsIfPresent();
+                addMessage(ChatMessage.mine(text, null));
+                processTextAccounting(text);
             }
-            removePresetQuestionsIfPresent();
-            addMessage(ChatMessage.mine(text, null));
-            etInput.setText("");
-            processTextAccounting(text);
-        });
-
-        btnImage.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            imagePickerLauncher.launch(intent);
-        });
-
-        btnVoice.setOnTouchListener(new View.OnTouchListener() {
-            private float startY;
 
             @Override
-            public boolean onTouch(View v, android.view.MotionEvent event) {
-                switch (event.getAction()) {
-                    case android.view.MotionEvent.ACTION_DOWN:
-                        v.getParent().requestDisallowInterceptTouchEvent(true);
-                        com.example.budgetapp.util.HapticUtils.tap(v);
-                        startY = event.getY();
-                        // 显示遮罩层
-                        voiceRecordingOverlay.setVisibility(View.VISIBLE);
-                        tvRecordingHint.setVisibility(View.VISIBLE);
-                        tvCancelHint.setVisibility(View.GONE);
-                        startInternalRecording(); // 开始应用内录音
-                        return true;
+            public void onPickImage() {
+                Intent intent = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                imagePickerLauncher.launch(intent);
+            }
 
-                    case android.view.MotionEvent.ACTION_MOVE:
-                        // 如果手指向上滑动超过 200 像素，显示取消提示
-                        if (startY - event.getY() > 200) {
-                            tvRecordingHint.setVisibility(View.GONE);
-                            tvCancelHint.setVisibility(View.VISIBLE);
-                        } else {
-                            tvRecordingHint.setVisibility(View.VISIBLE);
-                            tvCancelHint.setVisibility(View.GONE);
-                        }
-                        return true;
+            @Override
+            public void onVoiceDown() {
+                chatState.setRecordingVoice(true);
+                chatState.setCancelingVoice(false);
+                startInternalRecording();
+            }
 
-                    case android.view.MotionEvent.ACTION_UP:
-                    case android.view.MotionEvent.ACTION_CANCEL:
-                        // 隐藏遮罩层
-                        voiceRecordingOverlay.setVisibility(View.GONE);
-                        // 判断是否是上滑取消，或者异常中断
-                        boolean isCancel = event.getAction() == android.view.MotionEvent.ACTION_CANCEL || (startY - event.getY() > 200);
-                        if (isCancel && event.getAction() == android.view.MotionEvent.ACTION_UP) {
-                            Toast.makeText(AiChatActivity.this, "已取消发送", Toast.LENGTH_SHORT).show();
-                        }
-                        stopInternalRecording(isCancel); // 停止录音
-                        return true;
+            @Override
+            public void onVoiceMove(boolean canceling) {
+                chatState.setCancelingVoice(canceling);
+            }
+
+            @Override
+            public void onVoiceUp(boolean canceling) {
+                chatState.setRecordingVoice(false);
+                chatState.setCancelingVoice(false);
+                if (canceling) {
+                    Toast.makeText(AiChatActivity.this, "已取消发送", Toast.LENGTH_SHORT).show();
                 }
-                return false;
+                stopInternalRecording(canceling);
+            }
+
+            @Override
+            public void onPresetQuestionClick(@NonNull String question) {
+                removePresetQuestionsIfPresent();
+                addMessage(ChatMessage.mine(question, null));
+                int statusIndex = addMessage(ChatMessage.aiText("正在查询本机账本..."));
+                processTextAccounting(question, statusIndex, false);
+            }
+
+            @Override
+            public void onRetryMessage(@NonNull AiChatUiItem item) {
+                if (isRefreshing) return;
+                int idx = chatState.getMessages().indexOf(item);
+                if (idx >= 0 && idx < chatMessages.size()) {
+                    ChatMessage msg = chatMessages.get(idx);
+                    if (msg.image != null) {
+                        processImageAccountingWithRetry(msg.image, msg);
+                    } else if (msg.content != null && !msg.content.trim().isEmpty()) {
+                        processTextAccountingWithRetry(msg.content.trim(), msg);
+                    }
+                }
+            }
+
+            @Override
+            public void onClearHistoryConfirm() {
+                com.example.budgetapp.ai.AiChatHistoryManager.clearHistory(AiChatActivity.this);
+                chatMessages.clear();
+                chatState.getMessages().clear();
+                recentQaHistory.clear();
+                addMessage(ChatMessage.aiText(WELCOME_MESSAGE), false);
+                if (AiConfig.isShowPresetQuestionsEnabled(AiChatActivity.this)) {
+                    addMessage(ChatMessage.aiPresets(PRESET_QUESTIONS), false);
+                }
+                Toast.makeText(AiChatActivity.this, "已清空历史记录", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onDraftSaved(@NonNull TransactionDraft draft) {
+                addMessage(ChatMessage.aiText("这笔我已经帮你入账了。"), false);
             }
         });
+
+        initInitialMessages();
         handleIncomingIntent(getIntent());
     }
 
@@ -230,7 +213,8 @@ public class AiChatActivity extends AppCompatActivity {
         
         // 【修改】：如果没有配置音频大模型，直接使用系统语音识别
         if (!aiConfig.isAudioReady()) {
-            voiceRecordingOverlay.setVisibility(View.GONE);
+            chatState.setRecordingVoice(false);
+            chatState.setCancelingVoice(false);
             startSystemSpeechRecognition();
             return;
         }
@@ -506,7 +490,9 @@ public class AiChatActivity extends AppCompatActivity {
         for (int i = chatMessages.size() - 1; i >= 0; i--) {
             if (chatMessages.get(i).kind == MessageKind.PRESETS) {
                 chatMessages.remove(i);
-                chatAdapter.notifyItemRemoved(i);
+                if (i < chatState.getMessages().size()) {
+                    chatState.getMessages().remove(i);
+                }
             }
         }
     }
@@ -1004,35 +990,37 @@ public class AiChatActivity extends AppCompatActivity {
     }
 
     private void setupWindowInsets() {
-        View rootView = findViewById(R.id.ai_chat_root);
-        final int padding16px = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16, getResources().getDisplayMetrics());
-        final int padding12px = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 12, getResources().getDisplayMetrics());
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootView, (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-
-            if (com.example.budgetapp.util.ThemeConfig.isMiuixMode(this)) {
-                com.example.budgetapp.miuix.MiuixViewStyler.updateAiChatTopInset(this, systemBars.top);
-            } else if (layoutTopNav != null) {
-                layoutTopNav.setPadding(padding16px, systemBars.top + padding16px, padding16px, padding16px);
-            }
-            if (layoutBottomInput != null) {
-                int bottomInset = Math.max(systemBars.bottom, ime.bottom);
-                layoutBottomInput.setPadding(padding12px, padding12px, padding12px, bottomInset + padding12px);
-            }
-            if (ime.bottom > 0 && !chatMessages.isEmpty()) {
-                rvChat.post(() -> rvChat.smoothScrollToPosition(chatMessages.size() - 1));
-            }
-            return WindowInsetsCompat.CONSUMED;
-        });
+        // Handled by Compose Scaffold + imePadding()
     }
 
     private void setupInputElevationEffect() {
-        etInput.setOnFocusChangeListener((v, hasFocus) -> {
-            float dp = hasFocus ? 8 : 2;
-            layoutBottomInput.setElevation(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()));
-        });
+        // Handled by Compose input bar
+    }
+
+    private AiChatUiItem toUiItem(ChatMessage message) {
+        AiChatMessageKind kind = AiChatMessageKind.TEXT;
+        if (message.kind == MessageKind.DRAFTS) {
+            kind = AiChatMessageKind.DRAFTS;
+        } else if (message.kind == MessageKind.PRESETS) {
+            kind = AiChatMessageKind.PRESETS;
+        }
+        List<AiDraftCardItem> uiDrafts = new ArrayList<>();
+        if (message.draftCards != null) {
+            for (DraftCardModel model : message.draftCards) {
+                uiDrafts.add(new AiDraftCardItem(model.draft, model.saved));
+            }
+        }
+        return new AiChatUiItem(
+                chatState.nextMessageId(),
+                message.isMine,
+                kind,
+                message.content != null ? message.content : "",
+                message.image,
+                uiDrafts,
+                message.assets != null ? message.assets : new ArrayList<>(),
+                message.presetQuestions != null ? message.presetQuestions : new ArrayList<>(),
+                message.canRetry
+        );
     }
 
     private int addMessage(ChatMessage message) {
@@ -1044,10 +1032,10 @@ public class AiChatActivity extends AppCompatActivity {
             removePresetQuestionsIfPresent();
         }
         chatMessages.add(message);
+        chatState.getMessages().add(toUiItem(message));
         int index = chatMessages.size() - 1;
-        chatAdapter.notifyItemInserted(index);
         if (autoScroll) {
-            rvChat.smoothScrollToPosition(index);
+            chatState.setScrollTick(chatState.getScrollTick() + 1);
         }
         persistChatHistoryIfEnabled();
         return index;
@@ -1056,8 +1044,10 @@ public class AiChatActivity extends AppCompatActivity {
     private void updateMessage(int index, String newText) {
         if (index >= 0 && index < chatMessages.size()) {
             chatMessages.get(index).content = newText;
-            chatAdapter.notifyItemChanged(index);
-            rvChat.smoothScrollToPosition(index);
+            if (index < chatState.getMessages().size()) {
+                chatState.getMessages().get(index).setContent(newText);
+            }
+            chatState.setScrollTick(chatState.getScrollTick() + 1);
             persistChatHistoryIfEnabled();
         }
     }
@@ -1073,10 +1063,8 @@ public class AiChatActivity extends AppCompatActivity {
     }
 
     private void updateClearHistoryButtonVisibility() {
-        if (btnClearHistory != null) {
-            boolean enabled = com.example.budgetapp.ai.AiChatHistoryManager.isSaveHistoryEnabled(this);
-            btnClearHistory.setVisibility(enabled ? View.VISIBLE : View.GONE);
-        }
+        boolean enabled = com.example.budgetapp.ai.AiChatHistoryManager.isSaveHistoryEnabled(this);
+        chatState.setSaveHistoryEnabled(enabled);
     }
 
     private void initInitialMessages() {
@@ -1103,7 +1091,7 @@ public class AiChatActivity extends AppCompatActivity {
                     }
                 }
                 if (!chatMessages.isEmpty()) {
-                    rvChat.scrollToPosition(chatMessages.size() - 1);
+                    chatState.setScrollTick(chatState.getScrollTick() + 1);
                 }
             } else {
                 if (AiConfig.isShowPresetQuestionsEnabled(this)) {
@@ -1173,7 +1161,9 @@ public class AiChatActivity extends AppCompatActivity {
     private void removeMessage(int index) {
         if (index >= 0 && index < chatMessages.size()) {
             chatMessages.remove(index);
-            chatAdapter.notifyItemRemoved(index);
+            if (index < chatState.getMessages().size()) {
+                chatState.getMessages().remove(index);
+            }
         }
     }
 

@@ -2,10 +2,8 @@ package com.example.budgetapp.ui;
 
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.SharedPreferences; // 新增导入
 import android.os.Bundle;
 import android.view.View;
-import android.widget.TextView; // 新增导入
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
@@ -50,15 +48,6 @@ public class UserNoticeActivity extends AppCompatActivity {
             ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             cm.setText("https://www.123pan.com/s/Ih5uVv-nYapd.html");
             Toast.makeText(this, "链接已复制到剪切板", Toast.LENGTH_SHORT).show();
-        });
-
-        // 隐藏彩蛋：长按标题取消激活高级设置
-        TextView tvTitle = findViewById(R.id.tv_notice_title);
-        tvTitle.setOnLongClickListener(v -> {
-            SharedPreferences prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
-            prefs.edit().putBoolean("is_premium_activated", false).apply();
-            Toast.makeText(this, "高级设置已取消激活", Toast.LENGTH_SHORT).show();
-            return true; // 返回 true 表示已消费此长按事件
         });
     }
 }

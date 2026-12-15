@@ -61,6 +61,9 @@ object MiuixWallpaperGlass {
     @Volatile
     private var cachedTopDarkResult: Boolean = false
 
+    private var cachedLiveBlurEffect: RenderEffect? = null
+    private var cachedLiveBlurEffectPx: Float = -1f
+
     /**
      * Sample the top 25% of the active custom wallpaper to determine whether bare text
      * placed directly over the wallpaper should be light (white) or dark (black).
@@ -490,6 +493,9 @@ object MiuixWallpaperGlass {
             null
         }
 
+        private var cachedBlurEffect: RenderEffect? = null
+        private var cachedBlurEffectPx: Float = -1f
+
         private fun findWallpaperHost(view: View): View? {
             val root = view.rootView
             val mainRoot = root?.findViewWithTag<View>("miuix_wallpaper_host")
@@ -594,9 +600,11 @@ object MiuixWallpaperGlass {
             val dy = (bgLoc[1] - (viewLoc[1] + b.top) + pad).toFloat()
 
             node.setPosition(0, 0, nodeW, nodeH)
-            node.setRenderEffect(
-                RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
-            )
+            if (cachedBlurEffectPx != blurPx) {
+                cachedBlurEffectPx = blurPx
+                cachedBlurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+            }
+            node.setRenderEffect(cachedBlurEffect)
             val rec = node.beginRecording(nodeW, nodeH)
             try {
                 rec.translate(dx, dy)
@@ -733,9 +741,11 @@ object MiuixWallpaperGlass {
 
                 try {
                     renderNode.setPosition(0, 0, nodeW, nodeH)
-                    renderNode.setRenderEffect(
-                        RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
-                    )
+                    if (cachedLiveBlurEffectPx != blurPx) {
+                        cachedLiveBlurEffectPx = blurPx
+                        cachedLiveBlurEffect = RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP)
+                    }
+                    renderNode.setRenderEffect(cachedLiveBlurEffect)
                     val rec = renderNode.beginRecording(nodeW, nodeH)
                     try {
                         rec.translate(dx, dy)

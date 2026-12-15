@@ -60,11 +60,12 @@ import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperDropdown
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Image as MiuixImageIcon
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Image as MiuixImageIcon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.text.SimpleDateFormat
@@ -286,7 +287,7 @@ private fun DebtLentOverviewScreen(
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "添加$title",
                 onClick = {
                     HapticUtils.tap(hostView)
@@ -571,7 +572,7 @@ private fun DebtLentDetailScreen(
             actions = {
                 if (validPhotos.isNotEmpty()) {
                     MiuixTopBarCircleButton(
-                        imageVector = MiuixIcons.Regular.MiuixImageIcon,
+                        symbol = MiuixIcons.Symbol.MiuixImageIcon,
                         contentDescription = "查看图片备注",
                         onClick = {
                             HapticUtils.tap(hostView)
@@ -581,7 +582,7 @@ private fun DebtLentDetailScreen(
                     )
                 }
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Edit,
+                    imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                     contentDescription = "编辑账户",
                     onClick = {
                         HapticUtils.tap(hostView)
@@ -836,7 +837,8 @@ private fun DebtLentDetailScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (assetNames.isNotEmpty()) {
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = assetDropdownLabel,
                             items = assetNames,
                             selectedIndex = selectedNormalIdx.coerceIn(0, assetNames.lastIndex),

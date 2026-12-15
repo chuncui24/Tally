@@ -23,7 +23,7 @@ import com.example.budgetapp.util.AssistantConfig
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun Float.toInputText(): String = if (this > 0f) this.toString() else ""
@@ -143,41 +143,41 @@ fun MiuixBackupRestorePage(
             item {
                 SmallTitle(text = "本应用数据")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(title = "导出数据 (Zip)", onClick = { onAction("export_zip") })
-                    SuperArrow(title = "导入数据 (Zip)", onClick = { onAction("import_zip") })
-                    SuperArrow(title = "导出账单 (Excel)", onClick = { onAction("export_excel") })
-                    SuperArrow(title = "导入账单 (Excel)", onClick = { onAction("import_excel") })
+                    ArrowPreference(title = "导出数据 (Zip)", onClick = { onAction("export_zip") })
+                    ArrowPreference(title = "导入数据 (Zip)", onClick = { onAction("import_zip") })
+                    ArrowPreference(title = "导出账单 (Excel)", onClick = { onAction("export_excel") })
+                    ArrowPreference(title = "导入账单 (Excel)", onClick = { onAction("import_excel") })
                 }
             }
 
             item {
                 SmallTitle(text = "分类预设")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(title = "导出分类预设 (JSON)", onClick = { onAction("export_category") })
-                    SuperArrow(title = "导入分类预设 (JSON)", onClick = { onAction("import_category") })
+                    ArrowPreference(title = "导出分类预设 (JSON)", onClick = { onAction("export_category") })
+                    ArrowPreference(title = "导入分类预设 (JSON)", onClick = { onAction("import_category") })
                 }
             }
 
             item {
                 SmallTitle(text = "从其他记账应用导入")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(title = "钱迹 (JSON)", onClick = { onAction("import_external") })
-                    SuperArrow(title = "蜜蜂记账 (CSV)", onClick = { onAction("import_beecount") })
-                    SuperArrow(title = "一木记账 (xls)", onClick = { onAction("import_yimu") })
-                    SuperArrow(title = "咔皮记账 (xlsx)", onClick = { onAction("import_kapi") })
-                    SuperArrow(title = "小青账 (CSV)", onClick = { onAction("import_xiaoqing") })
-                    SuperArrow(title = "飞鸭记账 (CSV)", onClick = { onAction("import_feiya") })
-                    SuperArrow(title = "小星记账 (xlsx/xls/CSV)", onClick = { onAction("import_xiaoxing") })
-                    SuperArrow(title = "Verifin (Zip/JSON)", onClick = { onAction("import_verifin") })
+                    ArrowPreference(title = "钱迹 (JSON)", onClick = { onAction("import_external") })
+                    ArrowPreference(title = "蜜蜂记账 (CSV)", onClick = { onAction("import_beecount") })
+                    ArrowPreference(title = "一木记账 (xls)", onClick = { onAction("import_yimu") })
+                    ArrowPreference(title = "咔皮记账 (xlsx)", onClick = { onAction("import_kapi") })
+                    ArrowPreference(title = "小青账 (CSV)", onClick = { onAction("import_xiaoqing") })
+                    ArrowPreference(title = "飞鸭记账 (CSV)", onClick = { onAction("import_feiya") })
+                    ArrowPreference(title = "小星记账 (xlsx/xls/CSV)", onClick = { onAction("import_xiaoxing") })
+                    ArrowPreference(title = "Verifin (Zip/JSON)", onClick = { onAction("import_verifin") })
                 }
             }
 
             item {
                 SmallTitle(text = "从支付平台导入")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(title = "小米钱包 (xls)", onClick = { onAction("import_xiaomi") })
-                    SuperArrow(title = "微信账单 (xlsx)", onClick = { onAction("import_wechat") })
-                    SuperArrow(title = "支付宝账单 (CSV)", onClick = { onAction("import_alipay") })
+                    ArrowPreference(title = "小米钱包 (xls)", onClick = { onAction("import_xiaomi") })
+                    ArrowPreference(title = "微信账单 (xlsx)", onClick = { onAction("import_wechat") })
+                    ArrowPreference(title = "支付宝账单 (CSV)", onClick = { onAction("import_alipay") })
                 }
             }
         }

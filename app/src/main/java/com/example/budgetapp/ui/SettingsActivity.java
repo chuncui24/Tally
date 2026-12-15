@@ -636,11 +636,6 @@ public class SettingsActivity extends AppCompatActivity {
             });
         }
 
-        // 检查是否已激活
-        boolean isActivated = prefs.getBoolean("is_premium_activated", false);
-        if (!isActivated) {
-            showActivationDialog(prefs);
-        }
     }
 
     private void showHapticScopeDialog(View anchor) {
@@ -741,36 +736,6 @@ public class SettingsActivity extends AppCompatActivity {
                 }
             }
     );
-
-    private void showSaveQrConfirmDialog(int resId, String fileName) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_save_qr, null);
-        builder.setView(view);
-
-        AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        View btnCancel = view.findViewById(R.id.btn_dialog_cancel);
-        if (btnCancel == null) btnCancel = view.findViewById(R.id.btn_cancel);
-
-        View btnConfirm = view.findViewById(R.id.btn_dialog_confirm);
-        if (btnConfirm == null) btnConfirm = view.findViewById(R.id.btn_confirm);
-
-        if (btnCancel != null) {
-            btnCancel.setOnClickListener(v -> dialog.dismiss());
-        }
-
-        if (btnConfirm != null) {
-            btnConfirm.setOnClickListener(v -> {
-                saveImageToGallery(resId, fileName);
-                dialog.dismiss();
-            });
-        }
-
-        dialog.show();
-    }
 
     // 1. 注册小青账导入 Launcher
     private final ActivityResultLauncher<String[]> importXiaoqingLauncher = registerForActivityResult(
@@ -984,53 +949,6 @@ public class SettingsActivity extends AppCompatActivity {
                 }
             }
     );
-
-    private void showActivationDialog(SharedPreferences prefs) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_activate_premium, null);
-        builder.setView(view);
-
-        builder.setCancelable(true);
-
-        AlertDialog dialog = builder.create();
-        dialog.setCanceledOnTouchOutside(false);
-
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        dialog.setOnCancelListener(dialogInterface -> {
-            finish();
-        });
-
-        view.findViewById(R.id.iv_pay_alipay).setOnClickListener(v -> showSaveQrConfirmDialog(R.drawable.pay, "alipay_qr"));
-        view.findViewById(R.id.iv_pay_wechat).setOnClickListener(v -> showSaveQrConfirmDialog(R.drawable.wechat, "wechat_qr"));
-
-        view.findViewById(R.id.btn_user_notice).setOnClickListener(v -> {
-            startActivity(new Intent(this, UserNoticeActivity.class));
-        });
-
-        view.findViewById(R.id.btn_already_paid).setOnClickListener(v -> {
-            prefs.edit().putBoolean("is_premium_activated", true).apply();
-            dialog.dismiss();
-            Toast.makeText(this, "高级设置已激活，感谢支持", Toast.LENGTH_SHORT).show();
-        });
-
-        dialog.show();
-    }
-
-    private void saveImageToGallery(int resId, String fileName) {
-        try {
-            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeResource(getResources(), resId);
-            String savedUri = android.provider.MediaStore.Images.Media.insertImage(
-                    getContentResolver(), bitmap, fileName, "Scan to pay");
-            if (savedUri != null) {
-                Toast.makeText(this, "二维码已保存到相册", Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
-        }
-    }
 
     private void handleMiuixBackupAction(String key) {
         final String[] excelTypes = {

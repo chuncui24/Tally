@@ -28,9 +28,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -68,9 +69,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // =========================================================================
@@ -112,7 +113,7 @@ fun MiuixAssetCategorySettingsScreen(onBack: () -> Unit) {
         ) {
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "开启资产分类",
                         summary = if (enabled) "点击分类可编辑，长按可删除" else "开启后可添加、编辑资产分类",
                         checked = enabled,
@@ -364,7 +365,8 @@ fun MiuixKeywordSettingScreen(onBack: () -> Unit) {
                 SmallTitle(text = "目标应用")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     if (appEntries.isNotEmpty()) {
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "选择监听应用",
                             summary = "正在编辑 [$currentAppName] 的关键字",
                             items = appEntries.map { it.value },
@@ -455,7 +457,7 @@ fun MiuixKeywordSettingScreen(onBack: () -> Unit) {
                                 }
                                 IconButton(onClick = { deletingItem = row }) {
                                     Icon(
-                                        imageVector = MiuixIcons.Regular.Delete,
+                                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                         contentDescription = "删除",
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.size(20.dp)
@@ -556,7 +558,7 @@ fun MiuixAiModelManagerScreen(modelType: String, onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "添加配置",
                 onClick = { openEditor(null) },
                 modifier = Modifier.padding(end = 14.dp)
@@ -648,7 +650,7 @@ fun MiuixAiModelManagerScreen(modelType: String, onBack: () -> Unit) {
                             }
                             IconButton(onClick = { openEditor(p) }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Regular.Edit,
+                                    imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                                     contentDescription = "编辑",
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
@@ -656,7 +658,7 @@ fun MiuixAiModelManagerScreen(modelType: String, onBack: () -> Unit) {
                             }
                             IconButton(onClick = { deletingProfile = p }) {
                                 Icon(
-                                    imageVector = MiuixIcons.Regular.Delete,
+                                    imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                     contentDescription = "删除",
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.size(20.dp)
@@ -809,7 +811,7 @@ fun MiuixAiCategoryRuleScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "添加规则",
                 onClick = { openEditor(null, -1) },
                 modifier = Modifier.padding(end = 14.dp)
@@ -887,7 +889,7 @@ fun MiuixAiCategoryRuleScreen(onBack: () -> Unit) {
                                 }
                                 IconButton(onClick = { deletingTarget = rule to idx }) {
                                     Icon(
-                                        imageVector = MiuixIcons.Regular.Delete,
+                                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                         contentDescription = "删除",
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.size(20.dp)
@@ -1212,9 +1214,9 @@ fun MiuixAiPromptEditorScreen(
 
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(title = "查看规则说明", onClick = { showRulesDialog = true })
-                    SuperArrow(title = "从文件导入 (.txt)", onClick = { callbacks.onImportRequest() })
-                    SuperArrow(
+                    ArrowPreference(title = "查看规则说明", onClick = { showRulesDialog = true })
+                    ArrowPreference(title = "从文件导入 (.txt)", onClick = { callbacks.onImportRequest() })
+                    ArrowPreference(
                         title = "导出到文件 (.txt)",
                         onClick = {
                             if (promptText.trim().isEmpty()) {
@@ -1224,7 +1226,7 @@ fun MiuixAiPromptEditorScreen(
                             }
                         }
                     )
-                    SuperArrow(title = "清空编辑器内容", onClick = { showClearDialog = true })
+                    ArrowPreference(title = "清空编辑器内容", onClick = { showClearDialog = true })
                 }
             }
 

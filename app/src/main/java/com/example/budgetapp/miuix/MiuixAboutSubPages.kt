@@ -19,7 +19,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,7 +59,7 @@ import com.example.budgetapp.util.HapticUtils
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun copyToClipboard(context: Context, label: String, text: String, toastMsg: String = "已复制到剪贴板") {
@@ -199,8 +198,7 @@ private fun parseMarkdownAnnotatedString(
 @Composable
 private fun MiuixArticleCard(
     title: String,
-    body: String,
-    onTitleLongClick: (() -> Unit)? = null
+    body: String
 ) {
     val accent = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -210,23 +208,14 @@ private fun MiuixArticleCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         SmallTitle(text = title)
         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-            @OptIn(ExperimentalFoundationApi::class)
-            val mod = if (onTitleLongClick != null) {
-                Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(onClick = {}, onLongClick = onTitleLongClick)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            }
             Text(
                 text = styledBody,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,
                 color = MiuixTheme.colorScheme.onSurface,
-                modifier = mod
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             )
         }
     }
@@ -249,15 +238,6 @@ object MiuixUserNoticeEntry {
 @Composable
 fun MiuixUserNoticeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val cancelPremiumEasterEgg = {
-        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("is_premium_activated", false)) {
-            prefs.edit().putBoolean("is_premium_activated", false).apply()
-            Toast.makeText(context, "已取消激活高级设置", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "高级设置未激活", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     MiuixAdaptiveScaffold(title = "用户须知", onBack = onBack) { paddingValues, listState ->
         LazyColumn(
@@ -279,8 +259,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
 
                         - **核心能力**：多账本管理、AA 多人端到端加密记账、无障碍与本地向量模型自动记账、多模态 AI 智能记账、三态手势日历、Miuix 澎湃风格实时毛玻璃主题、预算与储蓄目标、周期记账与自动续费提醒、照片本地备份、WebDAV 自动云备份、多币种及资产负债管理。
                         - **数据主权**：所有个人账单默认存储在本地，无需注册账号即可完全离线使用；`WebDAV 云备份`、`AI 记账` 及 `AA 多人同步` 均由用户自主配置并按需开启。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -307,8 +286,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                           3. 若服务端配置了 `CREATE_ROOM_PASSCODE`，房主可在此选填 **「建房口令」**（好友凭二维码或口令加入无需填写）；
                           4. 点击 **「保存」**，域名与口令仅保存在本机。
                         - **邀请与加入**：房主开启同步后可展示二维码或复制邀请口令（解密密钥仅附带在邀请链接 URL `#k=` 锚点中，不经过服务器）；好友用微信或浏览器扫码可直接只读查看账单，已安装 App 可在 **「多账本 → 加入 AA」** 中粘贴口令或从相册识码，选择认领已有成员视角或新建昵称协同记账。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -327,10 +305,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         - **WebDAV 云备份**：「自动同步」关闭。需配置服务器地址、用户名和密码（坚果云需使用应用密码）；开启后每次记账、修改资产或分类都会自动备份
                         - **AI 记账配置**：「启用 AI 记账」关闭。需配置兼容 OpenAI 的 API 服务（如通义千问、DeepSeek 等），支持文本、截图、语音识别与分类关键字规则
                         - **主题与交互**：主题默认「跟随系统」（支持 Miuix 澎湃主题、日/夜双壁纸实时毛玻璃与传统主题）；「振动」默认开启；「极简模式」「生物识别锁」「演示数据」默认关闭
-
-                        > **隐藏彩蛋**：长按「项目简介」卡片，可取消激活高级设置。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -468,7 +443,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "相关链接（点击复制）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "GitHub 项目地址",
                         summary = "https://github.com/cypressincloud/Tally",
                         onClick = {
@@ -480,7 +455,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                             )
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "123网盘辅助软件",
                         summary = "https://www.123pan.com/s/Ih5uVv-nYapd.html",
                         onClick = {
@@ -754,7 +729,7 @@ fun MiuixOpenSourceLicenseScreen(onBack: () -> Unit) {
                 SmallTitle(text = "感谢以下开源项目（点击访问主页）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     items.forEach { lib ->
-                        SuperArrow(
+                        ArrowPreference(
                             title = lib.name,
                             summary = "${lib.description}\n${lib.url}",
                             endActions = {
@@ -1144,7 +1119,7 @@ fun MiuixDonateScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "开源仓库")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "GitHub 项目地址",
                         summary = "https://github.com/cypressincloud/Tally（点击复制）",
                         onClick = {

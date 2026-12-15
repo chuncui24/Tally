@@ -765,6 +765,8 @@ public class QuickAddTileService extends TileService {
             // 触发 WebDAV 自动同步
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplicationContext());
 
+            com.example.budgetapp.util.SuperIslandNotifier.notifyRecordSaved(getApplicationContext(), t);
+
         }); // 这里是 execute 的结尾大括号
     }
 }

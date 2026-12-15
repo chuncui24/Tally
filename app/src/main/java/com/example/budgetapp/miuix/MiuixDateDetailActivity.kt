@@ -61,7 +61,8 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -194,7 +195,7 @@ private fun MiuixDateDetailScreen(
                     )
                 }
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                     contentDescription = "记一笔",
                     onClick = {
                         com.example.budgetapp.util.HapticUtils.tap(hostView)

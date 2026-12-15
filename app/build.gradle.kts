@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -26,7 +25,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.example.budgetapp"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.budgetapp"
@@ -92,13 +91,13 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     kotlin {
         compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
 }
@@ -165,13 +164,18 @@ dependencies {
     // 10. LSPosed / Xposed Hook API（仅编译期依赖，零体积开销）
     compileOnly("de.robv.android.xposed:api:82")
 
-    // 11. Jetpack Compose & Miuix UI
+    // 11. Jetpack Compose & Miuix OS4 UI
     implementation(libs.activity.compose)
-    implementation("androidx.compose.runtime:runtime-livedata:1.7.8")
+    implementation("androidx.compose.runtime:runtime-livedata:1.10.5")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation(libs.miuix)
-    implementation(libs.miuix.icons)
-    implementation("dev.chrisbanes.haze:haze:1.5.2")
+    implementation(libs.miuix.ui)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.blur)
+    implementation(libs.miuix.material)
+    implementation(libs.miuix.preference)
+    implementation(libs.miuix.squircle)
+    implementation(libs.miuix.icons.symbol)
+    implementation(libs.miuix.nav)
 
     // 12. AA 多人同步（HTTP / WebSocket 与二维码生成/相册解码）
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

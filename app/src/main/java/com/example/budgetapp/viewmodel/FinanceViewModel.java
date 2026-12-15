@@ -124,6 +124,7 @@ public class FinanceViewModel extends AndroidViewModel {
                             transaction.date
                     );
                     notifyWidgetUpdate();
+                    com.example.budgetapp.util.SuperIslandNotifier.notifyRecordSaved(getApplication(), transaction);
                     return;
                 }
             }
@@ -185,6 +186,7 @@ public class FinanceViewModel extends AndroidViewModel {
             });
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
             notifyWidgetUpdate(); // 事务完成后通知桌面小部件刷新
+            com.example.budgetapp.util.SuperIslandNotifier.notifyRecordSaved(getApplication(), transaction);
         });
     }
 
@@ -214,6 +216,7 @@ public class FinanceViewModel extends AndroidViewModel {
             transactionDao.insert(transaction);
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(getApplication());
             notifyWidgetUpdate(); // 【新增】
+            com.example.budgetapp.util.SuperIslandNotifier.notifyRecordSaved(getApplication(), transaction);
         });
     }
 

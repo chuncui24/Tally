@@ -358,11 +358,11 @@ public class AutoTrackLogManager {
                 .edit().putBoolean(KEY_A11Y_LOG_ENABLED, enabled).apply();
     }
 
-    /** 应用自身运行日志抓取开关（默认开启） */
+    /** 应用自身运行日志抓取开关（默认关闭） */
     public static boolean isAppLogEnabled(Context context) {
-        if (context == null) return true;
+        if (context == null) return false;
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_APP_LOG_ENABLED, true);
+                .getBoolean(KEY_APP_LOG_ENABLED, false);
     }
 
     public static void setAppLogEnabled(Context context, boolean enabled) {

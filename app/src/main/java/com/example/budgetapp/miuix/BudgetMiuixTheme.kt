@@ -1,17 +1,24 @@
 package com.example.budgetapp.miuix
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.example.budgetapp.util.ThemeConfig
+import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+val LocalMiuixBackdrop = compositionLocalOf<Backdrop?> { null }
+val LocalMiuixTiltLightEnabled = compositionLocalOf { false }
 
 object FinanceColors {
     // HyperOS / Miuix harmonized semantic finance tokens (Chinese accounting convention: 收入红 / 支出绿)
@@ -22,7 +29,6 @@ object FinanceColors {
     val WarningLight = Color(0xFFFB8C00)
     val WarningDark = Color(0xFFFFB74D)
 
-    // Legacy static aliases kept for compatibility
     val ExpenseLight = RedLight
     val ExpenseDark = RedDark
     val IncomeLight = GreenLight
@@ -62,33 +68,54 @@ fun isMiuixDarkTheme(miuixColorMode: Int): Boolean {
 @Composable
 fun BudgetMiuixTheme(
     miuixColorMode: Int? = null,
+    colorSourceOverride: Int? = null,
+    seedColorOverride: Int? = null,
+    paletteStyleIndexOverride: Int? = null,
+    monetUsePaletteOverride: Boolean? = null,
+    tiltLightEnabledOverride: Boolean? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val resolvedMode = miuixColorMode ?: ThemeConfig.getMiuixColorMode(context)
     val isDark = isMiuixDarkTheme(resolvedMode)
-    val useLightStatusBarText = remember(context, isDark) {
-        if (ThemeConfig.isMiuixCustomBgActive(context)) {
-            MiuixWallpaperGlass.shouldUseLightBareText(context)
-        } else {
-            isDark
-        }
-    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !useLightStatusBarText
+                isAppearanceLightStatusBars = !isDark
                 isAppearanceLightNavigationBars = !isDark
             }
         }
     }
 
     val configuration = LocalConfiguration.current
-    val colors = remember(context, configuration, resolvedMode, isDark) {
-        resolveMiuixColors(context, resolvedMode, isDark)
+    val controller = remember(
+        context,
+        configuration,
+        resolvedMode,
+        colorSourceOverride,
+        seedColorOverride,
+        paletteStyleIndexOverride,
+        monetUsePaletteOverride
+    ) {
+        buildMiuixThemeController(
+            context = context,
+            colorModeOverride = resolvedMode,
+            colorSourceOverride = colorSourceOverride,
+            seedColorOverride = seedColorOverride,
+            paletteStyleIndexOverride = paletteStyleIndexOverride,
+            monetUsePaletteOverride = monetUsePaletteOverride
+        )
     }
-    MiuixTheme(colors = colors, content = content)
+
+    val tiltLightEnabled = (tiltLightEnabledOverride ?: ThemeConfig.isMiuixTiltLightEnabled(context)) &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    MiuixTheme(controller = controller) {
+        CompositionLocalProvider(LocalMiuixTiltLightEnabled provides tiltLightEnabled) {
+            content()
+        }
+    }
 }

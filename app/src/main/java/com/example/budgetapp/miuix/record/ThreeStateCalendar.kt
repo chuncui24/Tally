@@ -3,8 +3,10 @@ package com.example.budgetapp.miuix.record
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -62,13 +64,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.nlf.calendar.Solar
 import com.example.budgetapp.database.AssetAccount
 import com.example.budgetapp.database.RenewalItem
 import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.miuix.FinanceColors
-import com.example.budgetapp.ui.DetailsAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -116,6 +116,98 @@ internal data class CalendarAnchors(val week: Int, val month: Int, val stretched
         height < (week + month) / 2f -> CalendarMode.WEEK
         height > (month + stretched) / 2f -> CalendarMode.STRETCHED
         else -> CalendarMode.MONTH
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
+        }
     }
 }
 
@@ -176,6 +268,98 @@ internal class CalendarMotion(
             gestureHeight = end
             isSettling = false
             onSettled(target)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
         }
     }
 }
@@ -308,17 +492,9 @@ internal fun ThreeStateCalendar(
             }
         )
         val colors = MiuixTheme.colorScheme
-        val wallpaper = LocalRecordWallpaper.current
+        val wallpaper = false
         val baseCalendarShape = remember(calendarCorner) {
             RoundedCornerShape(bottomStart = calendarCorner, bottomEnd = calendarCorner)
-        }
-        val onBill by rememberUpdatedState(openBill)
-        val onBillLongPress by rememberUpdatedState(billActions)
-        val billRows = remember {
-            DetailsAdapter().apply {
-                setOnTransactionClickListener { onBill(it) }
-                setOnTransactionLongClickListener { onBillLongPress(it) }
-            }
         }
         Layout(
             modifier = Modifier.fillMaxSize()
@@ -337,14 +513,6 @@ internal fun ThreeStateCalendar(
                         }
                         .then(dragModifier)
                 ) {
-                    if (wallpaper) {
-                        // Keep the blur layer the same size as the calendar expands and collapses.
-                        RecordWallpaperBackdrop(
-                            Modifier.matchParentSize()
-                                .wrapContentHeight(Alignment.Top, unbounded = true)
-                                .height(surfaceBackdropHeight)
-                        )
-                    }
                     Box(
                         Modifier.fillMaxSize()
                             .background(if (!wallpaper) calendarBackground else Color.Transparent)
@@ -404,7 +572,7 @@ internal fun ThreeStateCalendar(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Box {
-                                    if (wallpaper) RecordWallpaperBackdrop(Modifier.matchParentSize(), 16f)
+                                    
                                     Text(
                                         "当日暂无账单",
                                         modifier = if (!wallpaper) Modifier
@@ -417,24 +585,13 @@ internal fun ThreeStateCalendar(
                         }
                     }
                     itemsIndexed(bills, key = { _, bill -> bill.id }) { index, bill ->
-                        val startsGroup = index == 0
-                        AndroidView(
-                            modifier = Modifier.fillMaxWidth()
-                                .padding(top = if (startsGroup) calendarSectionSpacing else 0.dp),
-                            factory = { context ->
-                                val holder = billRows.createTransactionRow(context, false)
-                                holder.itemView.apply { tag = holder }
-                            },
-                            onReset = {},
-                            update = { row ->
-                                billRows.bindTransactionRow(
-                                    row.tag as DetailsAdapter.ViewHolder,
-                                    bill,
-                                    assets[bill.assetId],
-                                    startsGroup,
-                                    index == bills.lastIndex
-                                )
-                            }
+                        RecordDayBillRow(
+                            bill = bill,
+                            asset = assets[bill.assetId],
+                            isFirst = index == 0,
+                            isLast = index == bills.lastIndex,
+                            onClick = { openBill(bill) },
+                            onLongClick = { billActions(bill) }
                         )
                     }
                 }
@@ -487,6 +644,98 @@ internal fun ThreeStateCalendar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun DailyBudgetCard(
     date: LocalDate,
@@ -530,6 +779,98 @@ private fun DailyBudgetCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun LunarDateCard(date: LocalDate, background: Color) {
     val lunar = remember(date) {
@@ -551,6 +892,98 @@ private fun LunarDateCard(date: LocalDate, background: Color) {
                 "${lunar.yearInGanZhi}年 ${lunar.monthInGanZhi}月 ${lunar.dayInGanZhi}日",
                 color = colors.onSurfaceVariantSummary,
                 fontSize = 13.sp
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
             )
         }
     }
@@ -615,17 +1048,201 @@ private fun MonthlySummary(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
+        }
+    }
+}
+
 @Composable
 private fun RecordSummaryCard(background: Color, content: @Composable () -> Unit) {
-    val wallpaper = LocalRecordWallpaper.current
+    val wallpaper = false
     Box(
         Modifier.fillMaxWidth()
             .padding(start = 16.dp, top = calendarSectionSpacing, end = 16.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(if (!wallpaper) background else Color.Transparent)
     ) {
-        if (wallpaper) RecordWallpaperBackdrop(Modifier.matchParentSize(), 16f)
+        
         content()
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecordDayBillRow(
+    bill: Transaction,
+    asset: AssetAccount?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp
+    )
+    val catLabel = if (!bill.subCategory.isNullOrBlank()) "${bill.category} / ${bill.subCategory}" else bill.category.orEmpty()
+    val noteText = com.example.budgetapp.util.ThemeConfig.extractEditableRemark(bill.note, bill.remark)
+    val timeStr = remember(bill.date) {
+        java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(bill.date))
+    }
+    val isIncome = bill.type == 1
+    val amountColor = when (bill.type) {
+        1 -> FinanceColors.income(isDark)
+        0 -> FinanceColors.expense(isDark)
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val sign = if (isIncome) "+" else if (bill.type == 0) "-" else ""
+    val symbol = bill.currencySymbol?.takeIf { it.isNotEmpty() } ?: "¥"
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 14.dp,
+                end = 14.dp,
+                top = if (isFirst) calendarSectionSpacing else 0.dp
+            )
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = catLabel,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val subLine = buildString {
+                    append(timeStr)
+                    if (asset != null) append(" · ${asset.name}")
+                    if (noteText.isNotEmpty()) append(" · $noteText")
+                }
+                Text(
+                    text = subLine,
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = String.format(Locale.CHINA, "%s%s%.2f", sign, symbol, bill.amount),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = amountColor
+            )
+        }
+        if (!isLast) {
+            top.yukonga.miuix.kmp.basic.HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.45f)
+            )
+        }
     }
 }
 

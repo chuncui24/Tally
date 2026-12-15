@@ -59,8 +59,9 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DecimalFormat
 
@@ -195,7 +196,7 @@ private fun MiuixLedgerManagerScreen(
             colorMode = colorMode,
             actions = {
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                     contentDescription = "新建账本",
                     onClick = {
                         HapticUtils.tap(hostView)
@@ -608,42 +609,22 @@ private fun LedgerCardItem(
     val surfaceColor = MiuixTheme.colorScheme.surfaceContainer
     val shape = RoundedCornerShape(18.dp)
 
-    val containerModifier = if (isCustomBg) {
-        Modifier
-            .fillMaxWidth()
-            .miuixLiveGlass(
-                cornerRadius = 18.dp,
-                borderColor = if (isSelected) primaryColor.copy(alpha = 0.72f) else null,
-                blurRadiusDp = 24f
-            )
-            .clip(shape)
-            .then(
-                if (isSelected) {
-                    Modifier
-                        .background(primaryColor.copy(alpha = 0.12f))
-                        .border(1.5.dp, primaryColor.copy(alpha = 0.72f), shape)
-                } else {
-                    Modifier
-                }
-            )
+    val cardBg = if (isSelected) {
+        primaryColor.copy(alpha = 0.08f)
     } else {
-        val cardBg = if (isSelected) {
-            primaryColor.copy(alpha = 0.08f)
-        } else {
-            surfaceColor
-        }
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(cardBg)
-            .then(
-                if (isSelected) {
-                    Modifier.border(1.5.dp, primaryColor.copy(alpha = 0.72f), shape)
-                } else {
-                    Modifier.border(0.6.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
-                }
-            )
+        surfaceColor
     }
+    val containerModifier = Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(cardBg)
+        .then(
+            if (isSelected) {
+                Modifier.border(1.5.dp, primaryColor.copy(alpha = 0.72f), shape)
+            } else {
+                Modifier.border(0.6.dp, MiuixTheme.colorScheme.outline.copy(alpha = 0.25f), shape)
+            }
+        )
 
     Box(
         modifier = containerModifier
@@ -682,7 +663,7 @@ private fun LedgerCardItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.More,
+                            imageVector = MiuixIcons.Symbol.More.toImageVector(),
                             contentDescription = "更多操作",
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(18.dp)
