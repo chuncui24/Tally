@@ -20,8 +20,9 @@ import rikka.shizuku.Shizuku;
 
 public class ShizukuManager {
 
-    private static final String ACCESSIBILITY_SERVICE_COMPONENT =
-            "com.example.budgetapp/com.google.android.accessibility.selecttospeak.SelectToSpeakService";
+    private static String getAccessibilityServiceComponent(Context context) {
+        return context.getPackageName() + "/com.google.android.accessibility.selecttospeak.SelectToSpeakService";
+    }
 
     // 记录 Binder 是否已连接
     private static boolean isBinderReady = false;
@@ -157,9 +158,10 @@ public class ShizukuManager {
         if (am == null) return false;
         List<AccessibilityServiceInfo> enabledServices = am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK);
         if (enabledServices != null) {
+            String expectedPrefix = context.getPackageName() + "/";
             for (AccessibilityServiceInfo service : enabledServices) {
-                if (service.getId().contains("SelectToSpeakService") ||
-                        service.getId().contains("com.example.budgetapp")) {
+                String id = service.getId();
+                if (id != null && id.startsWith(expectedPrefix) && id.contains("SelectToSpeakService")) {
                     return true;
                 }
             }
@@ -177,7 +179,7 @@ public class ShizukuManager {
             serviceSet.addAll(Arrays.asList(split));
         }
 
-        serviceSet.add(ACCESSIBILITY_SERVICE_COMPONENT);
+        serviceSet.add(getAccessibilityServiceComponent(context));
         String updatedServices = String.join(":", serviceSet);
 
         execCommand("settings put secure enabled_accessibility_services " + updatedServices);
