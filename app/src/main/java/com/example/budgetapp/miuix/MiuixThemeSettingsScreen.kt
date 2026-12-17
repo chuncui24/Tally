@@ -1,13 +1,13 @@
 package com.example.budgetapp.miuix
 
-import android.content.Intent
-import android.widget.Toast
+import android.os.Build
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,9 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,111 +27,64 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.budgetapp.MainActivity
 import com.example.budgetapp.util.ThemeConfig
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object MiuixThemeSettingsEntry {
     @JvmStatic
     fun attach(activity: ComponentActivity) {
         activity.setContent {
-            MiuixThemeSettingsScreen(
-                onBack = { activity.finish() },
-                onSwitchOutOfMiuix = {
-                    val intent = Intent(activity, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    }
-                    activity.startActivity(intent)
-                    activity.finish()
-                }
-            )
+            MiuixThemeSettingsScreen(onBack = { activity.finish() })
         }
     }
 }
 
 @Composable
-fun MiuixThemeSettingsScreen(
-    onBack: () -> Unit,
-    onSwitchOutOfMiuix: () -> Unit = {}
-) {
+fun MiuixThemeSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val colorModeItems = remember {
-        ThemeConfig.MIUIX_COLOR_MODE_LABELS.toList()
-    }
-    val topBarStyleItems = remember {
-        ThemeConfig.MIUIX_TOPBAR_STYLE_LABELS.toList()
-    }
+    val darkModeItems = remember { ThemeConfig.MIUIX_DARK_MODE_LABELS.toList() }
+    val colorSourceItems = remember { ThemeConfig.MIUIX_COLOR_SOURCE_LABELS.toList() }
+    val paletteStyleItems = remember { ThemeConfig.MIUIX_PALETTE_STYLE_LABELS.toList() }
+    val presetSeeds = remember { ThemeConfig.MIUIX_PRESET_SEED_COLORS.toList() }
 
-    var selectedColorMode by remember {
-        mutableIntStateOf(ThemeConfig.getMiuixColorMode(context))
-    }
+    var selectedDarkMode by remember { mutableIntStateOf(ThemeConfig.getMiuixDarkMode(context)) }
+    var selectedColorSource by remember { mutableIntStateOf(ThemeConfig.getMiuixColorSource(context)) }
+    var seedColorArgb by remember { mutableIntStateOf(ThemeConfig.getMiuixSeedColor(context)) }
+    var paletteStyleIndex by remember { mutableIntStateOf(ThemeConfig.getMiuixPaletteStyleIndex(context)) }
+    var monetUsePalette by remember { mutableStateOf(ThemeConfig.isMiuixMonetUsePaletteStyle(context)) }
+    var tiltLightEnabled by remember { mutableStateOf(ThemeConfig.isMiuixTiltLightEnabled(context)) }
 
-    var selectedTopBarStyle by remember {
-        mutableIntStateOf(ThemeConfig.getMiuixTopBarStyle(context))
-    }
-
-    var customBgEnabled by remember {
-        mutableStateOf(ThemeConfig.isMiuixCustomBgEnabled(context))
-    }
-    var dayBgUri by remember {
-        mutableStateOf(ThemeConfig.getMiuixCustomBgDayUri(context))
-    }
-    var nightBgUri by remember {
-        mutableStateOf(ThemeConfig.getMiuixCustomBgNightUri(context))
-    }
-    var customBgTextMode by remember {
-        mutableIntStateOf(ThemeConfig.getMiuixCustomBgTextMode(context))
-    }
-    val customBgTextModeItems = remember { listOf("自动识别", "深色文字", "浅色文字") }
-    var pickingTarget by remember { mutableIntStateOf(0) } // 1 = day, 2 = night
-
-    val pickBgLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-                val uriStr = uri.toString()
-                MiuixWallpaperGlass.clearCache()
-                if (pickingTarget == 1) {
-                    ThemeConfig.setMiuixCustomBgDayUri(context, uriStr)
-                    dayBgUri = uriStr
-                    Toast.makeText(context, "日间壁纸已保存", Toast.LENGTH_SHORT).show()
-                } else if (pickingTarget == 2) {
-                    ThemeConfig.setMiuixCustomBgNightUri(context, uriStr)
-                    nightBgUri = uriStr
-                    Toast.makeText(context, "夜间壁纸已保存", Toast.LENGTH_SHORT).show()
-                }
-                ThemeConfig.applyNightMode(context)
-            } catch (_: SecurityException) {
-                Toast.makeText(context, "获取图片权限失败", Toast.LENGTH_SHORT).show()
-            }
+    val colorMode = remember(selectedDarkMode, selectedColorSource) {
+        val base = if (selectedColorSource == ThemeConfig.MIUIX_COLOR_SOURCE_DEFAULT) {
+            ThemeConfig.MIUIX_COLOR_SYSTEM
+        } else {
+            ThemeConfig.MIUIX_COLOR_MONET_SYSTEM
         }
+        base + selectedDarkMode.coerceIn(ThemeConfig.MIUIX_DARK_SYSTEM, ThemeConfig.MIUIX_DARK_DARK)
     }
 
     MiuixAdaptiveScaffold(
         title = "主题设置",
         onBack = onBack,
-        colorMode = selectedColorMode,
-        topBarStyleOverride = selectedTopBarStyle
+        colorMode = colorMode,
+        colorSourceOverride = selectedColorSource,
+        seedColorOverride = seedColorArgb,
+        paletteStyleIndexOverride = paletteStyleIndex,
+        monetUsePaletteOverride = monetUsePalette,
+        tiltLightEnabledOverride = tiltLightEnabled
     ) { paddingValues, listState ->
+        val backdrop = LocalMiuixBackdrop.current
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -139,124 +92,160 @@ fun MiuixThemeSettingsScreen(
                 start = 12.dp,
                 end = 12.dp,
                 top = paddingValues.calculateTopPadding() + 12.dp,
-                bottom = paddingValues.calculateBottomPadding() + 16.dp
+                bottom = paddingValues.calculateBottomPadding() + 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-                item {
-                    SmallTitle(text = "外观配置")
-                    MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperDropdown(
-                            title = "深浅色与 Monet 取色",
-                            summary = colorModeItems.getOrElse(selectedColorMode) { "跟随系统" },
-                            items = colorModeItems,
-                            selectedIndex = selectedColorMode,
+            item {
+                SmallTitle(text = "外观模式")
+                MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
+                    if (backdrop != null) {
+                        GlassDropdownPreference(
+                            title = "深浅色",
+                            summary = darkModeItems.getOrElse(selectedDarkMode) { "跟随系统" },
+                            items = darkModeItems,
+                            selectedIndex = selectedDarkMode,
+                            backdrop = backdrop,
                             onSelectedIndexChange = { index ->
-                                selectedColorMode = index
-                                ThemeConfig.setMiuixColorMode(context, index)
+                                selectedDarkMode = index
+                                ThemeConfig.setMiuixAppearance(
+                                    context,
+                                    index,
+                                    selectedColorSource != ThemeConfig.MIUIX_COLOR_SOURCE_DEFAULT
+                                )
                                 ThemeConfig.applyNightMode(context)
                             }
                         )
-                        SuperDropdown(
-                            title = "标题栏背景样式",
-                            summary = topBarStyleItems.getOrElse(selectedTopBarStyle) { "渐变模糊" },
-                            items = topBarStyleItems,
-                            selectedIndex = selectedTopBarStyle,
+                        GlassDropdownPreference(
+                            title = "配色来源",
+                            summary = colorSourceItems.getOrElse(selectedColorSource) { "官方默认" },
+                            items = colorSourceItems,
+                            selectedIndex = selectedColorSource,
+                            backdrop = backdrop,
                             onSelectedIndexChange = { index ->
-                                selectedTopBarStyle = index
-                                ThemeConfig.setMiuixTopBarStyle(context, index)
+                                selectedColorSource = index
+                                ThemeConfig.setMiuixColorSource(context, index)
+                                ThemeConfig.applyNightMode(context)
                             }
                         )
                     }
                 }
+            }
 
+            if (selectedColorSource != ThemeConfig.MIUIX_COLOR_SOURCE_DEFAULT) {
                 item {
-                    SmallTitle(text = "自定义背景")
+                    SmallTitle(text = "OS4 调色板与种子色")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
-                            title = "开启自定义背景",
-                            summary = "支持分别设置日间/夜间壁纸",
-                            checked = customBgEnabled,
-                            onCheckedChange = { checked ->
-                                customBgEnabled = checked
-                                ThemeConfig.setMiuixCustomBgEnabled(context, checked)
-                                ThemeConfig.applyNightMode(context)
-                            }
-                        )
-                        if (customBgEnabled) {
-                            SuperArrow(
-                                title = "日间背景壁纸",
-                                summary = if (dayBgUri != null) "已设置（点击更换）" else "未设置（点击选择图片）",
-                                onClick = {
-                                    pickingTarget = 1
-                                    pickBgLauncher.launch(arrayOf("image/*"))
+                        if (selectedColorSource == ThemeConfig.MIUIX_COLOR_SOURCE_MONET) {
+                            SwitchPreference(
+                                title = "应用 OS4 调色板风格",
+                                summary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    "使用系统强调色驱动 CMF 等 OS4 调色板"
+                                } else {
+                                    "当前系统版本不支持系统 Monet，已自动回落为默认配色"
+                                },
+                                checked = monetUsePalette,
+                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                                onCheckedChange = { checked ->
+                                    monetUsePalette = checked
+                                    ThemeConfig.setMiuixMonetUsePaletteStyle(context, checked)
                                 }
                             )
-                            SuperArrow(
-                                title = "夜间背景壁纸",
-                                summary = if (nightBgUri != null) "已设置（点击更换）" else "未设置（点击选择图片）",
-                                onClick = {
-                                    pickingTarget = 2
-                                    pickBgLauncher.launch(arrayOf("image/*"))
-                                }
-                            )
-                            SuperDropdown(
-                                title = "背景裸露文字颜色",
-                                summary = "自动根据壁纸明暗切换，也可手动指定黑/白字",
-                                items = customBgTextModeItems,
-                                selectedIndex = customBgTextMode.coerceIn(0, customBgTextModeItems.lastIndex),
-                                onSelectedIndexChange = { idx ->
-                                    customBgTextMode = idx
-                                    ThemeConfig.setMiuixCustomBgTextMode(context, idx)
-                                    val act = context as? android.app.Activity
-                                    if (act != null) {
-                                        MiuixViewStyler.applySystemBars(act)
+                        }
+
+                        if (selectedColorSource == ThemeConfig.MIUIX_COLOR_SOURCE_SEED || monetUsePalette) {
+                            if (backdrop != null) {
+                                GlassDropdownPreference(
+                                    title = "调色板风格",
+                                    summary = paletteStyleItems.getOrElse(paletteStyleIndex) { "CMF (OS4)" },
+                                    items = paletteStyleItems,
+                                    selectedIndex = paletteStyleIndex,
+                                    backdrop = backdrop,
+                                    onSelectedIndexChange = { index ->
+                                        paletteStyleIndex = index
+                                        ThemeConfig.setMiuixPaletteStyleIndex(context, index)
                                     }
-                                }
-                            )
-                            if (dayBgUri != null || nightBgUri != null) {
+                                )
+                            }
+                        }
+
+                        if (selectedColorSource == ThemeConfig.MIUIX_COLOR_SOURCE_SEED) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = "主题种子色",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface
+                                )
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (dayBgUri != null) {
-                                        TextButton(
-                                            text = "清除日间壁纸",
-                                            onClick = {
-                                                ThemeConfig.setMiuixCustomBgDayUri(context, null)
-                                                dayBgUri = null
-                                                ThemeConfig.applyNightMode(context)
-                                                Toast.makeText(context, "已清除日间壁纸", Toast.LENGTH_SHORT).show()
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    if (nightBgUri != null) {
-                                        TextButton(
-                                            text = "清除夜间壁纸",
-                                            onClick = {
-                                                ThemeConfig.setMiuixCustomBgNightUri(context, null)
-                                                nightBgUri = null
-                                                ThemeConfig.applyNightMode(context)
-                                                Toast.makeText(context, "已清除夜间壁纸", Toast.LENGTH_SHORT).show()
-                                            },
-                                            modifier = Modifier.weight(1f)
+                                    presetSeeds.forEach { preset ->
+                                        val selected = preset == seedColorArgb
+                                        Box(
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(preset))
+                                                .then(
+                                                    if (selected) {
+                                                        Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape)
+                                                    } else {
+                                                        Modifier
+                                                    }
+                                                )
+                                                .clickable {
+                                                    seedColorArgb = preset
+                                                    ThemeConfig.setMiuixSeedColor(context, preset)
+                                                }
                                         )
                                     }
                                 }
+                                ColorPalette(
+                                    color = Color(seedColorArgb),
+                                    onColorChanged = { color ->
+                                        val argb = color.toArgb()
+                                        seedColorArgb = argb
+                                        ThemeConfig.setMiuixSeedColor(context, argb)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
-                            Text(
-                                text = "仅设置一张壁纸时全天使用该壁纸，主题配色仍跟随深浅色与 Monet 设置。设置两张壁纸时随深浅色切换。",
-                                fontSize = 13.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-                            )
                         }
                     }
                 }
+            }
 
+            item {
+                SmallTitle(text = "液态玻璃质感")
+                MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
+                    SwitchPreference(
+                        title = "动态边缘高光 (TiltLight)",
+                        summary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            "随设备倾斜动态折射玻璃边缘高光"
+                        } else {
+                            "需要 Android 13 及以上系统支持"
+                        },
+                        checked = tiltLightEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                        onCheckedChange = { checked ->
+                            tiltLightEnabled = checked
+                            ThemeConfig.setMiuixTiltLightEnabled(context, checked)
+                        }
+                    )
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
             }
         }
+    }
 }

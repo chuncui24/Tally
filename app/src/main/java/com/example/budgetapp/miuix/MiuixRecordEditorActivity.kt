@@ -82,9 +82,9 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.text.SimpleDateFormat
@@ -594,10 +594,7 @@ private fun MiuixRecordEditorScreen(
                             selectedCategory = incomeCategories.firstOrNull() ?: "工资"
                         }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .miuixLiveGlass(cornerRadius = 16.dp, blurRadiusDp = 22f),
-                    useHostGlassBackground = isCustomBg
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -1015,7 +1012,7 @@ private fun MiuixRecordEditorScreen(
             item {
                 val dividerColor = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.55f)
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "日期与时间",
                         endActions = {
                             Text(
@@ -1055,7 +1052,8 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "所属账本",
                             items = selectableLedgers.map { ledger ->
                                 if (ledger.isAaMode) "${ledger.name} (AA)" else ledger.name
@@ -1085,7 +1083,8 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "关联资产账户",
                             items = selectableAssets.map { it.name },
                             selectedIndex = selectedAssetIndex.coerceIn(0, selectableAssets.lastIndex),
@@ -1099,7 +1098,7 @@ private fun MiuixRecordEditorScreen(
                             color = dividerColor
                         )
                         if (photoPath.isEmpty()) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "照片备注",
                                 endActions = {
                                     Text(
@@ -1176,7 +1175,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "不计入本月预算",
                             checked = excludeFromBudget,
                             onCheckedChange = { excludeFromBudget = it }

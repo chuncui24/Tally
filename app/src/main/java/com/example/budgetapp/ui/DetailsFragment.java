@@ -119,6 +119,7 @@ public class DetailsFragment extends Fragment {
     private AlertDialog currentDetailDialog;
     private TextView currentDetailSummaryTextView;
     private TransactionListAdapter currentDetailAdapter;
+    private androidx.lifecycle.Observer<List<Transaction>> detailDialogObserver;
     private List<AssetAccount> cachedAssets = new ArrayList<>();
     private AssistantConfig assistantConfig;
 
@@ -2207,6 +2208,10 @@ public class DetailsFragment extends Fragment {
         }
         dialogView.findViewById(R.id.btn_close_dialog).setOnClickListener(v -> dialog.dismiss());
         dialog.setOnDismissListener(d -> {
+            if (detailDialogObserver != null) {
+                viewModel.getAllTransactions().removeObserver(detailDialogObserver);
+                detailDialogObserver = null;
+            }
             currentDetailAdapter = null;
             currentDetailDialog = null;
             currentDetailSummaryTextView = null;
@@ -2250,9 +2255,13 @@ public class DetailsFragment extends Fragment {
      */
     private void updateDetailDialogData(LocalDate date) {
         if (currentDetailAdapter == null) return;
-        
-        // 从ViewModel获取所有交易记录
-        viewModel.getAllTransactions().observe(getViewLifecycleOwner(), allTransactions -> {
+
+        androidx.lifecycle.LiveData<List<Transaction>> source = viewModel.getAllTransactions();
+        if (detailDialogObserver != null) {
+            source.removeObserver(detailDialogObserver);
+        }
+        detailDialogObserver = allTransactions -> {
+            if (currentDetailAdapter == null) return;
             List<Transaction> dayList = new ArrayList<>();
             if (allTransactions != null) {
                 long start = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -2337,7 +2346,8 @@ public class DetailsFragment extends Fragment {
                 }
             }
             currentDetailAdapter.setTransactions(dayList);
-        });
+        };
+        source.observe(getViewLifecycleOwner(), detailDialogObserver);
     }
 
     /**

@@ -67,12 +67,13 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -234,7 +235,7 @@ private fun MiuixAaLedgerScreen(
             colorMode = colorMode,
             actions = {
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                     contentDescription = "记一笔 AA",
                     onClick = {
                         HapticUtils.tap(hostView)
@@ -301,7 +302,7 @@ private fun MiuixAaLedgerScreen(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = 18.dp
                         ) {
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "接管自动/静默记账",
                                 summary = if (isTakeoverEnabled) {
                                     "已开启：小爱/自动记账捕获支出时将弹出确认窗并预选本 AA 账本（自己买单·全员均摊）"
@@ -1041,7 +1042,7 @@ private fun AaMembersDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Regular.Edit,
+                                imageVector = MiuixIcons.Symbol.Edit.toImageVector(),
                                 contentDescription = "改名",
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.size(18.dp)
@@ -1065,7 +1066,7 @@ private fun AaMembersDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = MiuixIcons.Regular.Delete,
+                                imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                                 contentDescription = "移除",
                                 tint = ORANGE_PAYABLE,
                                 modifier = Modifier.size(18.dp)
@@ -1202,7 +1203,7 @@ private fun AaSettlementDialog(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Copy,
+                        imageVector = MiuixIcons.Symbol.Copy.toImageVector(),
                         contentDescription = "复制清单",
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
@@ -1589,10 +1590,10 @@ private fun AaBatchImportSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Checkbox(
-                                checked = isChecked,
-                                onCheckedChange = { next ->
+                                state = androidx.compose.ui.state.ToggleableState(isChecked),
+                                onClick = {
                                     HapticUtils.tap(hostView)
-                                    checkedMap = checkedMap + (item.expenseId to next)
+                                    checkedMap = checkedMap + (item.expenseId to !isChecked)
                                 }
                             )
                             Column(

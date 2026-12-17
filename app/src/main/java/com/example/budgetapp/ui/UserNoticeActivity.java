@@ -2,10 +2,8 @@ package com.example.budgetapp.ui;
 
 import android.content.ClipboardManager;
 import android.content.Context;
-import android.content.SharedPreferences; // 新增导入
 import android.os.Bundle;
 import android.view.View;
-import android.widget.TextView; // 新增导入
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;

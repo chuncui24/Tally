@@ -1665,6 +1665,8 @@ public class SelectToSpeakService extends AccessibilityService {
             // 触发 WebDAV 自动同步
             com.example.budgetapp.BackupManager.triggerAutoUploadIfEnabled(appContext);
 
+            com.example.budgetapp.util.SuperIslandNotifier.notifyRecordSaved(appContext, t);
+
         }); // 这里是 execute 的结尾大括号
     }
 

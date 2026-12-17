@@ -259,20 +259,7 @@ object MiuixDialogHelper {
                                 exit = scaleOut(tween(150), targetScale = 0.96f) + fadeOut(tween(150))
                             ) {
                                 val shape = RoundedCornerShape(28.dp)
-                                val surfaceModifier = if (isCustomBg) {
-                                    Modifier.miuixLiveGlass(
-                                        cornerRadius = 28.dp,
-                                        tintAlpha = if (isDark) 156 else 188,
-                                        blurRadiusDp = 28f
-                                    )
-                                } else {
-                                    val solidBg = if (isDark) {
-                                        MiuixTheme.colorScheme.surfaceContainer
-                                    } else {
-                                        Color(0xFFF4F4F4)
-                                    }
-                                    Modifier.background(solidBg)
-                                }
+                                val surfaceModifier = Modifier.background(MiuixTheme.colorScheme.surfaceContainer)
 
                                 Column(
                                     modifier = Modifier

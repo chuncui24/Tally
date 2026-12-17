@@ -102,6 +102,28 @@ public class CustomMarkerView extends MarkerView {
         if (dividerView != null) dividerView.setBackgroundColor(palette.getDividerLine());
     }
 
+    public void applyThemeColors(
+            int cardBg,
+            int textPrimary,
+            int incomeColor,
+            int expenseColor,
+            int netColor,
+            int dividerColor,
+            boolean isDark
+    ) {
+        if (cardRoot != null) {
+            cardRoot.setCardBackgroundColor(cardBg);
+            cardRoot.setCardElevation(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, isDark ? 6f : 4f,
+                    getContext().getResources().getDisplayMetrics()));
+        }
+        if (tvDate != null) tvDate.setTextColor(textPrimary);
+        if (tvIncome != null) tvIncome.setTextColor(incomeColor);
+        if (tvExpense != null) tvExpense.setTextColor(expenseColor);
+        if (tvNet != null) tvNet.setTextColor(netColor);
+        if (dividerView != null) dividerView.setBackgroundColor(dividerColor);
+    }
+
     // 关键方法：接收外部传入的数据源
     public void setSourceData(Map<Integer, Double> income, Map<Integer, Double> expense, String suffix, String[] customLabels) {
         this.incomeMap = income;

@@ -5,7 +5,11 @@ import android.os.Build
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.example.budgetapp.util.ThemeConfig
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.Colors
+import top.yukonga.miuix.kmp.theme.ThemeColorSpec
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
@@ -13,6 +17,78 @@ internal fun usesMiuixMonet(mode: Int): Boolean = when (mode) {
     ThemeConfig.MIUIX_COLOR_MONET_SYSTEM, ThemeConfig.MIUIX_COLOR_MONET_LIGHT,
     ThemeConfig.MIUIX_COLOR_MONET_DARK -> true
     else -> false
+}
+
+internal fun resolveMiuixPaletteStyle(index: Int): ThemePaletteStyle = when (index) {
+    0 -> ThemePaletteStyle.Cmf
+    1 -> ThemePaletteStyle.TonalSpot
+    2 -> ThemePaletteStyle.Vibrant
+    3 -> ThemePaletteStyle.Expressive
+    4 -> ThemePaletteStyle.Neutral
+    5 -> ThemePaletteStyle.Fidelity
+    6 -> ThemePaletteStyle.Monochrome
+    7 -> ThemePaletteStyle.Content
+    8 -> ThemePaletteStyle.Rainbow
+    9 -> ThemePaletteStyle.FruitSalad
+    else -> ThemePaletteStyle.Cmf
+}
+
+internal fun buildMiuixThemeController(
+    context: Context,
+    colorModeOverride: Int? = null,
+    colorSourceOverride: Int? = null,
+    seedColorOverride: Int? = null,
+    paletteStyleIndexOverride: Int? = null,
+    monetUsePaletteOverride: Boolean? = null
+): ThemeController {
+    val resolvedColorMode = colorModeOverride ?: ThemeConfig.getMiuixColorMode(context)
+    val darkMode = when (resolvedColorMode) {
+        ThemeConfig.MIUIX_COLOR_LIGHT, ThemeConfig.MIUIX_COLOR_MONET_LIGHT -> ThemeConfig.MIUIX_DARK_LIGHT
+        ThemeConfig.MIUIX_COLOR_DARK, ThemeConfig.MIUIX_COLOR_MONET_DARK -> ThemeConfig.MIUIX_DARK_DARK
+        else -> ThemeConfig.MIUIX_DARK_SYSTEM
+    }
+    val source = colorSourceOverride ?: ThemeConfig.getMiuixColorSource(context)
+    val seedArgb = seedColorOverride ?: ThemeConfig.getMiuixSeedColor(context)
+    val paletteStyle = resolveMiuixPaletteStyle(paletteStyleIndexOverride ?: ThemeConfig.getMiuixPaletteStyleIndex(context))
+    val monetUsePalette = monetUsePaletteOverride ?: ThemeConfig.isMiuixMonetUsePaletteStyle(context)
+
+    val effectiveSource = when {
+        source == ThemeConfig.MIUIX_COLOR_SOURCE_MONET && Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
+            ThemeConfig.MIUIX_COLOR_SOURCE_DEFAULT
+        else -> source
+    }
+
+    val schemeMode = when (effectiveSource) {
+        ThemeConfig.MIUIX_COLOR_SOURCE_DEFAULT -> when (darkMode) {
+            ThemeConfig.MIUIX_DARK_LIGHT -> ColorSchemeMode.Light
+            ThemeConfig.MIUIX_DARK_DARK -> ColorSchemeMode.Dark
+            else -> ColorSchemeMode.System
+        }
+        else -> when (darkMode) {
+            ThemeConfig.MIUIX_DARK_LIGHT -> ColorSchemeMode.MonetLight
+            ThemeConfig.MIUIX_DARK_DARK -> ColorSchemeMode.MonetDark
+            else -> ColorSchemeMode.MonetSystem
+        }
+    }
+
+    val keyColor: Color? = when (effectiveSource) {
+        ThemeConfig.MIUIX_COLOR_SOURCE_SEED -> Color(seedArgb)
+        ThemeConfig.MIUIX_COLOR_SOURCE_MONET -> {
+            if (monetUsePalette && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Color(context.getColor(android.R.color.system_accent1_500))
+            } else {
+                null
+            }
+        }
+        else -> null
+    }
+
+    return ThemeController(
+        colorSchemeMode = schemeMode,
+        keyColor = keyColor,
+        colorSpec = ThemeColorSpec.Spec2025,
+        paletteStyle = paletteStyle
+    )
 }
 
 internal fun resolveMiuixColors(context: Context, mode: Int, dark: Boolean): Colors {

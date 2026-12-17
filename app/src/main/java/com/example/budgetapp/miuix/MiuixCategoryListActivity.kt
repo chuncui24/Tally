@@ -333,13 +333,7 @@ private fun SubCategoryChip(
         val alphaInt = if (selected) 204 else if (isDark) 132 else 156
         val borderCol = if (selected) Color.White.copy(alpha = if (isDark) 0.28f else 0.65f) else null
         Modifier
-            .miuixLiveGlass(
-                cornerRadius = 14.dp,
-                tintBaseColor = baseColor,
-                tintAlpha = alphaInt,
-                borderColor = borderCol,
-                blurRadiusDp = 22f
-            )
+            .miuixDialogItemGlass()
             .clip(RoundedCornerShape(14.dp))
     } else {
         Modifier

@@ -1,24 +1,21 @@
 package com.example.budgetapp.ui;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.os.Bundle;
-import android.view.View;
-import android.view.WindowManager;
-import android.widget.ImageButton;
-import android.widget.ImageView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
-import com.example.budgetapp.R;
+import com.example.budgetapp.miuix.MiuixImageViewerEntry;
 
 /**
  * 全屏查看图片的 Activity。
- * 通过静态 Bitmap 引用传递图片（避免 Intent 传输大图的限制）。
+ * 支持静态 Bitmap 引用（AI 聊天）以及 image_uri Extra（明细/记账照片）。
  */
 public class ImageViewerActivity extends AppCompatActivity {
 
-    /** 静态引用，用于传递要显示的 Bitmap */
     private static Bitmap pendingBitmap;
 
     public static void setPendingBitmap(Bitmap bitmap) {
@@ -29,30 +26,24 @@ public class ImageViewerActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // 全屏沉浸式
-        getWindow().setFlags(
-                WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                WindowManager.LayoutParams.FLAG_FULLSCREEN
-        );
-
-        setContentView(R.layout.activity_image_viewer);
-
-        ImageView ivImage = findViewById(R.id.iv_fullscreen_image);
-        ImageButton btnClose = findViewById(R.id.btn_close);
-
-        if (pendingBitmap != null) {
-            ivImage.setImageBitmap(pendingBitmap);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        WindowInsetsControllerCompat controller =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (controller != null) {
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
         }
 
-        // 点击图片关闭
-        ivImage.setOnClickListener(v -> finish());
-        btnClose.setOnClickListener(v -> finish());
+        String imageUri = getIntent().getStringExtra("image_uri");
+        MiuixImageViewerEntry.attach(this, pendingBitmap, imageUri, this::finish);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        // 不要在这里回收 bitmap，因为聊天列表还在引用它
+        // 不要在这里回收 bitmap，因为聊天列表可能还在引用它
         pendingBitmap = null;
     }
 }

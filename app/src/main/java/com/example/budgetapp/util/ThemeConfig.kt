@@ -16,6 +16,49 @@ object ThemeConfig {
     const val THEME_MODE_CUSTOM_BG = 3
     const val THEME_MODE_MIUIX = 4
 
+    const val KEY_MIUIX_COLOR_SOURCE = "miuix_color_source"
+    const val KEY_MIUIX_SEED_COLOR = "miuix_seed_color"
+    const val KEY_MIUIX_PALETTE_STYLE = "miuix_palette_style"
+    const val KEY_MIUIX_MONET_USE_PALETTE_STYLE = "miuix_monet_use_palette_style"
+    const val KEY_MIUIX_TILT_LIGHT_ENABLED = "miuix_tilt_light_enabled"
+
+    const val MIUIX_COLOR_SOURCE_DEFAULT = 0
+    const val MIUIX_COLOR_SOURCE_MONET = 1
+    const val MIUIX_COLOR_SOURCE_SEED = 2
+
+    const val DEFAULT_MIUIX_SEED_COLOR = 0xFF3482FF.toInt()
+
+    @JvmStatic
+    val MIUIX_COLOR_SOURCE_LABELS = arrayOf(
+        "官方默认",
+        "系统 Monet",
+        "自定义种子色"
+    )
+
+    @JvmStatic
+    val MIUIX_PALETTE_STYLE_LABELS = arrayOf(
+        "CMF (OS4)",
+        "TonalSpot",
+        "Vibrant",
+        "Expressive",
+        "Neutral",
+        "Fidelity",
+        "Monochrome",
+        "Content",
+        "Rainbow",
+        "FruitSalad"
+    )
+
+    @JvmStatic
+    val MIUIX_PRESET_SEED_COLORS = intArrayOf(
+        0xFF3482FF.toInt(), // HyperOS Blue
+        0xFF24B47E.toInt(), // Emerald
+        0xFF7C4DFF.toInt(), // Iris Purple
+        0xFFFF6B60.toInt(), // Coral Red
+        0xFFFB8C00.toInt(), // Amber
+        0xFF00ACC1.toInt()  // Cyan
+    )
+
     const val MIUIX_TOPBAR_NONE = 0
     const val MIUIX_TOPBAR_GRADIENT_BLUR = 1
 
@@ -127,6 +170,35 @@ object ThemeConfig {
         prefs.edit().putInt(KEY_MIUIX_COLOR_MODE, colorMode).apply()
     }
 
+    const val MIUIX_DARK_SYSTEM = 0
+    const val MIUIX_DARK_LIGHT = 1
+    const val MIUIX_DARK_DARK = 2
+
+    @JvmStatic
+    val MIUIX_DARK_MODE_LABELS = arrayOf(
+        "跟随系统",
+        "浅色模式",
+        "深色模式"
+    )
+
+    /** 深浅色档位：与 Monet 取色开关正交，两者组合后写回 [KEY_MIUIX_COLOR_MODE] */
+    @JvmStatic
+    fun getMiuixDarkMode(context: Context): Int = when (getMiuixColorMode(context)) {
+        MIUIX_COLOR_LIGHT, MIUIX_COLOR_MONET_LIGHT -> MIUIX_DARK_LIGHT
+        MIUIX_COLOR_DARK, MIUIX_COLOR_MONET_DARK -> MIUIX_DARK_DARK
+        else -> MIUIX_DARK_SYSTEM
+    }
+
+    @JvmStatic
+    fun isMiuixMonetEnabled(context: Context): Boolean =
+        getMiuixColorMode(context) >= MIUIX_COLOR_MONET_SYSTEM
+
+    @JvmStatic
+    fun setMiuixAppearance(context: Context, darkMode: Int, monetEnabled: Boolean) {
+        val base = if (monetEnabled) MIUIX_COLOR_MONET_SYSTEM else MIUIX_COLOR_SYSTEM
+        setMiuixColorMode(context, base + darkMode.coerceIn(MIUIX_DARK_SYSTEM, MIUIX_DARK_DARK))
+    }
+
     @JvmStatic
     fun getMiuixTopBarStyle(context: Context): Int {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -140,15 +212,11 @@ object ThemeConfig {
     }
 
     @JvmStatic
-    fun isMiuixCustomBgEnabled(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(KEY_MIUIX_CUSTOM_BG_ENABLED, false)
-    }
+    fun isMiuixCustomBgEnabled(context: Context): Boolean = false
 
     @JvmStatic
     fun setMiuixCustomBgEnabled(context: Context, enabled: Boolean) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putBoolean(KEY_MIUIX_CUSTOM_BG_ENABLED, enabled).apply()
+        // 自定义壁纸模式已在 OS4 改造中下线
     }
 
     @JvmStatic
@@ -191,25 +259,13 @@ object ThemeConfig {
     }
 
     @JvmStatic
-    fun resolveActiveMiuixCustomBgUri(context: Context): String? {
-        return resolveMiuixCustomBgUri(context, isMiuixEffectiveDark(context))
-    }
+    fun resolveActiveMiuixCustomBgUri(context: Context): String? = null
 
     @JvmStatic
-    fun resolveMiuixCustomBgUri(context: Context, isDark: Boolean): String? {
-        if (!isMiuixMode(context) || !isMiuixCustomBgEnabled(context)) return null
-        val dayUri = getMiuixCustomBgDayUri(context)
-        val nightUri = getMiuixCustomBgNightUri(context)
-        return when {
-            dayUri != null && nightUri == null -> dayUri
-            nightUri != null && dayUri == null -> nightUri
-            dayUri != null && nightUri != null -> if (isDark) nightUri else dayUri
-            else -> null
-        }
-    }
+    fun resolveMiuixCustomBgUri(context: Context, isDark: Boolean): String? = null
 
     @JvmStatic
-    fun isMiuixCustomBgActive(context: Context): Boolean = resolveActiveMiuixCustomBgUri(context) != null
+    fun isMiuixCustomBgActive(context: Context): Boolean = false
 
     const val KEY_MIUIX_CUSTOM_BG_TEXT_MODE = "miuix_custom_bg_text_mode"
     const val MIUIX_BG_TEXT_AUTO = 0
@@ -320,41 +376,135 @@ object ThemeConfig {
         context: Context,
         asset: com.example.budgetapp.database.AssetAccount?
     ): Int {
-        val defaultColor = com.example.budgetapp.miuix.MiuixViewStyler.resolveColor(
+        val isDark = isMiuixEffectiveDark(context)
+        val scheme = com.example.budgetapp.miuix.resolveMiuixColors(
             context,
-            com.example.budgetapp.R.color.text_secondary
+            getMiuixColorMode(context),
+            isDark
         )
-        if (asset == null) return defaultColor
+        val defaultColor = scheme.onSurfaceVariantSummary.hashCode()
+        val fallbackDefault = android.graphics.Color.argb(
+            (scheme.onSurfaceVariantSummary.alpha * 255).toInt(),
+            (scheme.onSurfaceVariantSummary.red * 255).toInt(),
+            (scheme.onSurfaceVariantSummary.green * 255).toInt(),
+            (scheme.onSurfaceVariantSummary.blue * 255).toInt()
+        )
+        if (asset == null) return fallbackDefault
         return when (asset.colorType) {
-            1 -> com.example.budgetapp.miuix.MiuixViewStyler.resolveColor(
-                context,
-                com.example.budgetapp.R.color.income_red
-            )
-            2 -> com.example.budgetapp.miuix.MiuixViewStyler.resolveColor(
-                context,
-                com.example.budgetapp.R.color.expense_green
-            )
+            1 -> {
+                val c = if (isDark) com.example.budgetapp.miuix.FinanceColors.RedDark else com.example.budgetapp.miuix.FinanceColors.RedLight
+                android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
+            }
+            2 -> {
+                val c = if (isDark) com.example.budgetapp.miuix.FinanceColors.GreenDark else com.example.budgetapp.miuix.FinanceColors.GreenLight
+                android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())
+            }
             3 -> {
                 val raw = asset.customColorHex?.trim().orEmpty()
                 if (raw.isNotEmpty()) {
                     try {
                         android.graphics.Color.parseColor(if (raw.startsWith("#")) raw else "#$raw")
                     } catch (_: Exception) {
-                        defaultColor
+                        fallbackDefault
                     }
-                } else defaultColor
+                } else fallbackDefault
             }
-            else -> defaultColor
+            else -> fallbackDefault
         }
     }
 
     @JvmStatic
+    fun getMiuixColorSource(context: Context): Int =
+        resolveColorSource(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    internal fun resolveColorSource(prefs: SharedPreferences): Int {
+        if (prefs.contains(KEY_MIUIX_COLOR_SOURCE)) {
+            return getSafeInt(prefs, KEY_MIUIX_COLOR_SOURCE, MIUIX_COLOR_SOURCE_DEFAULT)
+                .coerceIn(MIUIX_COLOR_SOURCE_DEFAULT, MIUIX_COLOR_SOURCE_SEED)
+        }
+        val legacyMode = getSafeInt(prefs, KEY_MIUIX_COLOR_MODE, MIUIX_COLOR_SYSTEM)
+        return if (legacyMode >= MIUIX_COLOR_MONET_SYSTEM) MIUIX_COLOR_SOURCE_MONET else MIUIX_COLOR_SOURCE_DEFAULT
+    }
+
+    @JvmStatic
+    fun setMiuixColorSource(context: Context, source: Int) {
+        val clamped = source.coerceIn(MIUIX_COLOR_SOURCE_DEFAULT, MIUIX_COLOR_SOURCE_SEED)
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MIUIX_COLOR_SOURCE, clamped)
+            .apply()
+        setMiuixAppearance(context, getMiuixDarkMode(context), clamped != MIUIX_COLOR_SOURCE_DEFAULT)
+    }
+
+    @JvmStatic
+    fun getMiuixSeedColor(context: Context): Int =
+        resolveSeedColor(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    internal fun resolveSeedColor(prefs: SharedPreferences): Int =
+        getSafeInt(prefs, KEY_MIUIX_SEED_COLOR, DEFAULT_MIUIX_SEED_COLOR)
+
+    @JvmStatic
+    fun setMiuixSeedColor(context: Context, argb: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MIUIX_SEED_COLOR, argb)
+            .apply()
+    }
+
+    @JvmStatic
+    fun getMiuixPaletteStyleIndex(context: Context): Int =
+        resolvePaletteStyleIndex(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    internal fun resolvePaletteStyleIndex(prefs: SharedPreferences): Int =
+        getSafeInt(prefs, KEY_MIUIX_PALETTE_STYLE, 0)
+            .coerceIn(0, MIUIX_PALETTE_STYLE_LABELS.lastIndex)
+
+    @JvmStatic
+    fun setMiuixPaletteStyleIndex(context: Context, index: Int) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_MIUIX_PALETTE_STYLE, index.coerceIn(0, MIUIX_PALETTE_STYLE_LABELS.lastIndex))
+            .apply()
+    }
+
+    @JvmStatic
+    fun isMiuixMonetUsePaletteStyle(context: Context): Boolean =
+        resolveMonetUsePaletteStyle(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    internal fun resolveMonetUsePaletteStyle(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_MIUIX_MONET_USE_PALETTE_STYLE, false)
+
+    @JvmStatic
+    fun setMiuixMonetUsePaletteStyle(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_MIUIX_MONET_USE_PALETTE_STYLE, enabled)
+            .apply()
+    }
+
+    @JvmStatic
+    fun isMiuixTiltLightEnabled(context: Context): Boolean =
+        resolveTiltLightEnabled(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    internal fun resolveTiltLightEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_MIUIX_TILT_LIGHT_ENABLED, true)
+
+    @JvmStatic
+    fun setMiuixTiltLightEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_MIUIX_TILT_LIGHT_ENABLED, enabled)
+            .apply()
+    }
+
+    @JvmStatic
     fun getMiuixCustomBgStateSignature(context: Context): String {
-        val enabled = isMiuixCustomBgEnabled(context)
-        val day = getMiuixCustomBgDayUri(context).orEmpty()
-        val night = getMiuixCustomBgNightUri(context).orEmpty()
-        val textMode = getMiuixCustomBgTextMode(context)
-        return "$enabled|$day|$night|$textMode"
+        val source = getMiuixColorSource(context)
+        val seed = getMiuixSeedColor(context)
+        val style = getMiuixPaletteStyleIndex(context)
+        val monetPalette = isMiuixMonetUsePaletteStyle(context)
+        val tiltLight = isMiuixTiltLightEnabled(context)
+        return "$source|$seed|$style|$monetPalette|$tiltLight"
     }
 
     @JvmStatic

@@ -64,9 +64,10 @@ import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -380,7 +381,7 @@ private fun MiuixAaExpenseEditorScreen(
             actions = {
                 if (isEditMode && existingExpense != null) {
                     MiuixTopBarCircleButton(
-                        imageVector = MiuixIcons.Regular.Delete,
+                        imageVector = MiuixIcons.Symbol.Delete.toImageVector(),
                         contentDescription = "删除账单",
                         onClick = {
                             HapticUtils.tap(hostView)
@@ -760,7 +761,7 @@ private fun MiuixAaExpenseEditorScreen(
                                 color = dividerColor
                             )
 
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "消费时间",
                                 endActions = {
                                     Text(

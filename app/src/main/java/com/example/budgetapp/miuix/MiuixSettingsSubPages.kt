@@ -7,12 +7,6 @@ import android.widget.ImageView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,7 +41,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.text.TextStyle
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.Icons
@@ -71,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.documentfile.provider.DocumentFile
 import com.example.budgetapp.MyApplication
+import com.example.budgetapp.R
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.ui.AiGuideActivity
 import com.example.budgetapp.ui.DefaultPageActivity
@@ -88,9 +84,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.YearMonth
 import java.util.Calendar
@@ -148,8 +144,9 @@ internal fun MiuixDefaultPageScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "启动默认页面")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperDropdown(
-                        title = "打开应用时进入",
+                    GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
+                            title = "打开应用时进入",
                         summary = pageLabels[selectedPage],
                         items = pageLabels,
                         selectedIndex = selectedPage,
@@ -164,7 +161,7 @@ internal fun MiuixDefaultPageScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "界面显示开关")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "明细模块快捷记账按钮",
                         summary = "在明细页面右下角显示快速记一笔按钮",
                         checked = showQuickButton,
@@ -198,7 +195,7 @@ object MiuixAboutEntry {
 internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val navigator = LocalMiuixSettingsNavigator.current
-    val transactions by viewModel.allTransactions.observeAsState(emptyList())
+    val statsSummary by viewModel.transactionStatsSummaryLive.observeAsState()
     val versionName = remember {
         try {
             "v" + context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -206,36 +203,26 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
             "未知"
         }
     }
-    val statsInfo = remember(transactions) {
-        if (transactions.isEmpty()) {
+    val statsInfo = remember(statsSummary) {
+        val summary = statsSummary
+        if (summary == null || summary.count == 0 || summary.earliestDate == null) {
             "开始记下你的第一笔账单吧"
         } else {
-            val earliest = transactions.minOf { it.date }
             val today = Calendar.getInstance().apply {
                 set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }
             val start = Calendar.getInstance().apply {
-                timeInMillis = earliest
+                timeInMillis = summary.earliestDate
                 set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
                 set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
             }
             val days = ((today.timeInMillis - start.timeInMillis) / (1000L * 60 * 60 * 24)) + 1
-            "已坚持记账 $days 天，共记账 ${transactions.size} 条"
+            "已坚持记账 $days 天，共记账 ${summary.count} 条"
         }
     }
 
     val isDark = ThemeConfig.isMiuixEffectiveDark(context)
-    val infiniteTransition = rememberInfiniteTransition(label = "aboutHyperOsMesh")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "meshPhase"
-    )
     val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -254,6 +241,18 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
         label = "aboutCollapseProgress"
     )
     val aboutListState = androidx.compose.foundation.lazy.rememberLazyListState()
+
+    // 仅在展开态驱动背景流动动画；收起后停止帧回调，避免整页常驻重绘
+    var phase by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(isCollapsed) {
+        if (isCollapsed) return@LaunchedEffect
+        val startTime = androidx.compose.runtime.withFrameMillis { it }
+        while (true) {
+            androidx.compose.runtime.withFrameMillis { now ->
+                phase = (((now - startTime) / 14000f) % 1f) * (2f * Math.PI.toFloat())
+            }
+        }
+    }
 
     val aboutNestedScroll = remember(aboutListState) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -422,7 +421,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = statusTopDp + 108.dp)
+                        .padding(top = statusTopDp + 22.dp)
                         .graphicsLayer {
                             alpha = heroAlpha
                             scaleX = heroScale
@@ -431,6 +430,18 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                         },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            ImageView(ctx).apply {
+                                setImageResource(R.mipmap.ic_launcher)
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                            }
+                        },
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
                     androidx.compose.foundation.text.BasicText(
                         text = "布卡记账",
                         style = TextStyle(
@@ -478,14 +489,14 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(cardBg)
                     ) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "新手引导",
                             summary = "重新查看功能指南与快捷手势提示",
                             onClick = {
                                 MiuixOnboardingActivity.start(context, true)
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "用户须知",
                             summary = "功能说明与默认配置",
                             onClick = {
@@ -493,7 +504,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                     ?: context.startActivity(Intent(context, UserNoticeActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 记账使用指南",
                             summary = "API 配置与使用技巧",
                             onClick = {
@@ -511,7 +522,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(cardBg)
                     ) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "隐私政策",
                             summary = "本地存储与数据安全说明",
                             onClick = {
@@ -519,7 +530,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                     ?: context.startActivity(Intent(context, PrivacyPolicyActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "GitHub 开源地址",
                             summary = "github.com/mikabuka114514/Booka",
                             onClick = {
@@ -532,7 +543,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                 }
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "开源许可",
                             summary = "Miuix、Room、MPAndroidChart 等",
                             onClick = {
@@ -558,7 +569,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                         .size(44.dp)
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.ChevronBackward,
+                        imageVector = MiuixIcons.Symbol.ChevronBackward.toImageVector(),
                         contentDescription = "返回",
                         tint = backIconTint,
                         modifier = Modifier.size(26.dp)
@@ -646,7 +657,7 @@ internal fun MiuixPhotoBackupScreen(
             item {
                 SmallTitle(text = "照片存储配置")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用照片备注备份",
                         summary = "记账时附带的照片将自动保存到指定目录",
                         checked = enabled,
@@ -658,7 +669,7 @@ internal fun MiuixPhotoBackupScreen(
                             }
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "选择存储目录",
                         summary = pathText,
                         onClick = onPickFolder
@@ -725,12 +736,12 @@ internal fun MiuixSecurityScreen(
             item {
                 SmallTitle(text = "应用锁")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = if (hasPassword) "修改应用密码" else "设置应用密码",
                         summary = if (hasPassword) "已设置密码保护" else "未设置密码",
                         onClick = { showPwdDialog.value = true }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "生物识别登录",
                         summary = if (hasPassword) "使用指纹或面容快速解锁" else "请先设置应用密码",
                         checked = biometricState.value && hasPassword,
@@ -873,7 +884,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "预算开关")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用预算模块",
                         summary = "在底栏显示预算页并跟踪月度支出",
                         checked = isBudgetEnabled,
@@ -882,7 +893,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean("is_budget_enabled", it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用分类详细预算",
                         summary = "按消费分类分别设定月度限额",
                         checked = isDetailedEnabled,
@@ -891,7 +902,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean("is_detailed_budget_enabled", it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "日历预算底色",
                         summary = "未超支显示绿色，超支显示红色",
                         checked = showBudgetDates,
@@ -900,7 +911,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean(MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "记账页显示预算卡片",
                         summary = "在农历下方显示所选日期的预算进度",
                         checked = showBudgetCard,
@@ -1093,7 +1104,7 @@ internal fun MiuixWebdavScreen(activity: ComponentActivity, onBack: () -> Unit) 
             item {
                 SmallTitle(text = "同步选项")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "自动同步",
                         summary = "记账或资产变动后静默上传到 WebDAV",
                         checked = autoSync,
@@ -1102,7 +1113,7 @@ internal fun MiuixWebdavScreen(activity: ComponentActivity, onBack: () -> Unit) 
                             prefs.edit().putBoolean("webdav_auto_sync", it).apply()
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "备份状态",
                         summary = lastBackupLabel,
                         onClick = {}

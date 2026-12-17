@@ -24,9 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Help
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Help
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,9 +73,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Calendar
 import java.util.Locale
@@ -132,7 +133,7 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Help,
+                imageVector = MiuixIcons.Symbol.Help.toImageVector(),
                 contentDescription = "配置指南",
                 onClick = {
                     navigator?.invoke(MiuixSettingsRoute.AiGuide)
@@ -156,13 +157,13 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                 item {
                     SmallTitle(text = "功能开关")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "启用 AI 记账",
                             summary = "通过文本、图片或语音智能解析账单",
                             checked = enabled,
                             onCheckedChange = { enabled = it }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "AI 静默记账",
                             summary = "解析完成后自动入账，无需每次弹窗确认",
                             checked = silentRecording,
@@ -171,7 +172,7 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                                 appPrefs.edit().putBoolean("ai_silent_recording", it).apply()
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "截图自动保存为照片备注",
                             summary = "AI 识图记账时自动保存原截图到照片备注目录",
                             checked = screenshotAutoSave,
@@ -180,7 +181,7 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                                 screenshotMgr.isEnabled = it
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "保存对话历史记录",
                             summary = "开启后自动保存 AI 记账助手对话，默认不保存",
                             checked = saveChatHistory,
@@ -189,7 +190,7 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                                 com.example.budgetapp.ai.AiChatHistoryManager.setSaveHistoryEnabled(context, it)
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "显示预设问题",
                             summary = "进入 AI 记账助手时显示快捷提问胶囊，关闭后界面更简洁",
                             checked = showPresetQuestions,
@@ -364,25 +365,25 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                 item {
                     SmallTitle(text = "进阶配置")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "模型预设管理",
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.AiModelManager())
                                     ?: context.startActivity(Intent(context, AiModelManagerActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 分类关键字规则",
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.AiCategoryRule)
                                     ?: context.startActivity(Intent(context, AiCategoryRuleActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 识别提示词编辑",
                             onClick = { context.startActivity(Intent(context, AiPromptEditorActivity::class.java)) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 记账配置指南",
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.AiGuide)
@@ -421,7 +422,7 @@ internal fun MiuixAiSettingScreen(onBack: () -> Unit) {
                 )
             } else {
                 profiles.forEach { p ->
-                    SuperArrow(
+                    ArrowPreference(
                         title = p.name.orEmpty(),
                         summary = p.modelName.orEmpty(),
                         onClick = {
@@ -536,7 +537,7 @@ private fun MiuixAssistantManagerScreen(
                 item {
                     SmallTitle(text = "核心模块")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "无障碍自动记账",
                             summary = if (xiaoAiEnabled && xiaoAiAutoBk) {
                                 "已由小爱自动记账接管（开启本项将自动停用小爱自动记账接管）"
@@ -554,7 +555,7 @@ private fun MiuixAssistantManagerScreen(
                                 }
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "显示资产模块",
                             summary = "在底部导航栏显示资产管理页",
                             checked = assetsEnabled,
@@ -563,7 +564,7 @@ private fun MiuixAssistantManagerScreen(
                                 config.isAssetsEnabled = it
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "显示明细模块",
                             summary = "在底部导航栏显示账单明细页",
                             checked = detailsEnabled,
@@ -578,7 +579,7 @@ private fun MiuixAssistantManagerScreen(
                 item {
                     SmallTitle(text = "智能增强与保活")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "本地向量智能分类",
                             summary = "离线语义模型自动预测账单分类",
                             checked = vectorEnabled,
@@ -587,11 +588,11 @@ private fun MiuixAssistantManagerScreen(
                                 VectorConfig.setEnabled(context, it)
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "向量学习与样本管理",
                             onClick = { context.startActivity(Intent(context, VectorLearningActivity::class.java)) }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "澎湃 OS 小爱 AI 记账劫持",
                             summary = "需在 LSPosed 中启用本模块并勾选小爱/钱包",
                             checked = xiaoAiEnabled,
@@ -601,7 +602,7 @@ private fun MiuixAssistantManagerScreen(
                             }
                         )
                         if (xiaoAiEnabled) {
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "接管小爱自动记账",
                                 summary = "同步微信/支付宝/短信/美团等自动记账；开启后将自动停用本应用无障碍自动记账，避免重复",
                                 checked = xiaoAiAutoBk,
@@ -615,7 +616,7 @@ private fun MiuixAssistantManagerScreen(
                                     }
                                 }
                             )
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "未触发小爱记账时转内置 AI",
                                 summary = "三指上滑未命中原生记账时，自动把截图交给项目内 AI 识别",
                                 checked = xiaoAiFallbackAi,
@@ -625,7 +626,7 @@ private fun MiuixAssistantManagerScreen(
                                 }
                             )
                             if (xiaoAiFallbackAi) {
-                                SuperSwitch(
+                                SwitchPreference(
                                     title = "重定向 AI 静默入库",
                                     summary = "关闭时即时弹出记账确认悬浮窗；开启后直接后台静默入账",
                                     checked = xiaoAiFallbackSilent,
@@ -636,7 +637,7 @@ private fun MiuixAssistantManagerScreen(
                                 )
                             }
                         }
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "Shizuku 无障碍保活",
                             summary = shizukuStatus,
                             checked = shizukuEnabled,
@@ -652,11 +653,11 @@ private fun MiuixAssistantManagerScreen(
                 item {
                     SmallTitle(text = "关键字与系统权限")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "收支关键字管理",
                             onClick = { context.startActivity(Intent(context, KeywordSettingActivity::class.java)) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "系统无障碍服务设置",
                             onClick = {
                                 try {
@@ -666,7 +667,7 @@ private fun MiuixAssistantManagerScreen(
                                 }
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "系统悬浮窗权限设置",
                             onClick = {
                                 try {
@@ -712,7 +713,7 @@ internal fun MiuixAutoRenewalScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "添加续费提醒",
                 onClick = {
                     editIndex = -1
@@ -792,7 +793,7 @@ internal fun MiuixAutoRenewalScreen(onBack: () -> Unit) {
                                             itemsList = next
                                         }) {
                                             Icon(
-                                                MiuixIcons.Regular.Delete,
+                                                MiuixIcons.Symbol.Delete.toImageVector(),
                                                 contentDescription = "删除",
                                                 tint = MiuixTheme.colorScheme.error
                                             )
@@ -951,7 +952,7 @@ internal fun MiuixRecurringTransactionScreen(
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                imageVector = MiuixIcons.Symbol.Add.toImageVector(),
                 contentDescription = "新增周期规则",
                 onClick = {
                     editingRule = null
@@ -1010,7 +1011,7 @@ internal fun MiuixRecurringTransactionScreen(
                         }
                         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.fillMaxWidth()) {
-                                SuperSwitch(
+                                SwitchPreference(
                                     title = "${rule.category ?: "未分类"}  $sign$sym${String.format(Locale.US, "%.2f", rule.amount)}",
                                     summary = summary,
                                     checked = rule.isEnabled,
@@ -1125,21 +1126,24 @@ internal fun MiuixRecurringTransactionScreen(
                         )
                         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                             if (cats.isNotEmpty()) {
-                                SuperDropdown(
-                                    title = "分类",
+                                GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
+                            title = "分类",
                                     items = cats,
                                     selectedIndex = catIdx.coerceIn(0, cats.lastIndex),
                                     onSelectedIndexChange = { catIdx = it }
                                 )
                             }
-                            SuperDropdown(
+                            GlassDropdownPreference(
+                                backdrop = LocalMiuixBackdrop.current,
                                 title = "关联资产",
                                 items = assetLabels,
                                 selectedIndex = assetIdx.coerceIn(0, assetLabels.lastIndex),
                                 onSelectedIndexChange = { assetIdx = it }
                             )
-                            SuperDropdown(
-                                title = "周期单位",
+                            GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
+                            title = "周期单位",
                                 items = unitLabels,
                                 selectedIndex = unitIdx,
                                 onSelectedIndexChange = { unitIdx = it }

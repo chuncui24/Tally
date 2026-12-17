@@ -81,7 +81,6 @@ object MiuixDatePickerHelper {
             val bsd = d as BottomSheetDialog
             bsd.behavior.isDraggable = false
             bsd.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            MiuixViewStyler.applyHyperOsGlassWindow(context, bsd.window)
             val sheet = bsd.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             sheet?.setBackgroundResource(android.R.color.transparent)
         }
@@ -118,7 +117,6 @@ object MiuixDatePickerHelper {
             val bsd = d as BottomSheetDialog
             bsd.behavior.isDraggable = false
             bsd.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            MiuixViewStyler.applyHyperOsGlassWindow(context, bsd.window)
             val sheet = bsd.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             sheet?.setBackgroundResource(android.R.color.transparent)
         }
@@ -154,32 +152,24 @@ private fun MiuixDatePickerSheetContent(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
-    val isCustomBg = remember(context) { com.example.budgetapp.util.ThemeConfig.isMiuixCustomBgActive(context) }
 
     BudgetMiuixTheme {
         val baseScheme = MiuixTheme.colorScheme
-        val effectiveScheme = if (isCustomBg) {
-            baseScheme.copy(
-                primary = baseScheme.primary.copy(alpha = 0.88f),
-                secondaryContainer = baseScheme.secondaryContainer.copy(alpha = if (isDark) 0.56f else 0.64f)
-            )
-        } else baseScheme
         val sheetBg = if (isDark) baseScheme.surfaceContainerHigh else baseScheme.surfaceContainer
-        MiuixTheme(colors = effectiveScheme) {
-            MiuixSubPageCard(
+        MiuixSubPageCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            cornerRadius = 28.dp
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                cornerRadius = 28.dp
+                    .background(sheetBg)
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (!isCustomBg) Modifier.background(sheetBg) else Modifier)
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
             Text(
                 text = "选择日期",
                 fontSize = 18.sp,
@@ -261,7 +251,6 @@ private fun MiuixDatePickerSheetContent(
                     primary = true
                 )
             }
-                }
             }
         }
     }
@@ -284,32 +273,24 @@ private fun MiuixTimePickerSheetContent(
 
     val context = androidx.compose.ui.platform.LocalContext.current
     val isDark = com.example.budgetapp.util.ThemeConfig.isMiuixEffectiveDark(context)
-    val isCustomBg = remember(context) { com.example.budgetapp.util.ThemeConfig.isMiuixCustomBgActive(context) }
 
     BudgetMiuixTheme {
         val baseScheme = MiuixTheme.colorScheme
-        val effectiveScheme = if (isCustomBg) {
-            baseScheme.copy(
-                primary = baseScheme.primary.copy(alpha = 0.88f),
-                secondaryContainer = baseScheme.secondaryContainer.copy(alpha = if (isDark) 0.56f else 0.64f)
-            )
-        } else baseScheme
         val sheetBg = if (isDark) baseScheme.surfaceContainerHigh else baseScheme.surfaceContainer
-        MiuixTheme(colors = effectiveScheme) {
-            MiuixSubPageCard(
+        MiuixSubPageCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            cornerRadius = 28.dp
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                cornerRadius = 28.dp
+                    .background(sheetBg)
+                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (!isCustomBg) Modifier.background(sheetBg) else Modifier)
-                        .padding(horizontal = 20.dp, vertical = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
             Text(
                 text = "选择时间",
                 fontSize = 18.sp,
@@ -378,7 +359,6 @@ private fun MiuixTimePickerSheetContent(
                     primary = true
                 )
             }
-                }
             }
         }
     }

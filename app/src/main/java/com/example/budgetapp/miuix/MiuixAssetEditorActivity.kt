@@ -70,9 +70,9 @@ import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.io.FileOutputStream
@@ -474,7 +474,8 @@ private fun MiuixAssetEditorScreen(
                         }
                     }
                     if (isCurrencyEnabled) {
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "货币单位",
                             items = currencyDisplays,
                             selectedIndex = currencyIndex,
@@ -489,19 +490,21 @@ private fun MiuixAssetEditorScreen(
                 item {
                     SmallTitle(text = "理财详情")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "存款类型",
                             items = depositTypeOptions,
                             selectedIndex = depositTypeIndex,
                             onSelectedIndexChange = { depositTypeIndex = it }
                         )
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "计息方式",
                             items = interestTypeOptions,
                             selectedIndex = interestTypeIndex,
                             onSelectedIndexChange = { interestTypeIndex = it }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "存入时间",
                             summary = sdfDate.format(Date(depositDateMillis)),
                             onClick = {
@@ -833,7 +836,7 @@ private fun MiuixAssetEditorScreen(
             item {
                 SmallTitle(text = "外观与统计")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "计入总资产",
                         summary = "开启后将纳入顶部资产汇总统计",
                         checked = isIncludedInTotal,
@@ -843,15 +846,17 @@ private fun MiuixAssetEditorScreen(
                         }
                     )
                     if (isAssetCategoryEnabled) {
-                        SuperDropdown(
+                        GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
                             title = "资产分类",
                             items = assetCategories,
                             selectedIndex = categoryIndex.coerceIn(0, assetCategories.lastIndex),
                             onSelectedIndexChange = { categoryIndex = it }
                         )
                     }
-                    SuperDropdown(
-                        title = "卡片颜色",
+                    GlassDropdownPreference(
+                            backdrop = LocalMiuixBackdrop.current,
+                            title = "卡片颜色",
                         items = colorOptions,
                         selectedIndex = colorIndex,
                         onSelectedIndexChange = { colorIndex = it }
@@ -878,7 +883,7 @@ private fun MiuixAssetEditorScreen(
                             )
                         }
                     }
-                    SuperArrow(
+                    ArrowPreference(
                         title = "账户图标",
                         summary = if (svgIcon.isNotEmpty()) "已设置自定义 SVG 图标" else "未设置",
                         onClick = {

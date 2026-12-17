@@ -1,6 +1,5 @@
 package com.example.budgetapp.ui;
 
-import android.app.AlertDialog;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,8 +9,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.ResultReceiver;
-import android.view.LayoutInflater;
-import android.view.View;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -109,37 +106,12 @@ public class PhotoActionActivity extends AppCompatActivity {
     
     // ... showOptionDialog 代码保持不变 ...
     private void showOptionDialog() {
-        if (com.example.budgetapp.util.ThemeConfig.isMiuixMode(this)) {
-            com.example.budgetapp.miuix.MiuixDialogHelper.showPhotoActionDialog(
-                    this,
-                    this::launchCamera,
-                    () -> pickPhotoLauncher.launch("image/*"),
-                    this::finish
-            );
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_photo_action, null);
-        builder.setView(view);
-        AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        }
-
-        view.findViewById(R.id.btn_action_camera).setOnClickListener(v -> {
-            dialog.dismiss();
-            launchCamera();
-        });
-        view.findViewById(R.id.btn_action_gallery).setOnClickListener(v -> {
-            dialog.dismiss();
-            pickPhotoLauncher.launch("image/*");
-        });
-        view.findViewById(R.id.btn_action_cancel).setOnClickListener(v -> {
-            dialog.dismiss();
-            finish();
-        });
-        dialog.setOnCancelListener(d -> finish());
-        dialog.show();
+        com.example.budgetapp.miuix.MiuixDialogHelper.showPhotoActionDialog(
+                this,
+                this::launchCamera,
+                () -> pickPhotoLauncher.launch("image/*"),
+                this::finish
+        );
     }
 
     private void launchCamera() {

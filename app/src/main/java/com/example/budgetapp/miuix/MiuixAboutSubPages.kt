@@ -50,7 +50,7 @@ import com.example.budgetapp.util.HapticUtils
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun copyToClipboard(context: Context, label: String, text: String, toastMsg: String = "已复制到剪贴板") {
@@ -432,7 +432,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "相关链接（点击复制）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "GitHub 项目地址",
                         summary = "https://github.com/mikabuka114514/Booka",
                         onClick = {
@@ -444,7 +444,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                             )
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "123网盘辅助软件",
                         summary = "https://www.123pan.com/s/Ih5uVv-nYapd.html",
                         onClick = {
@@ -720,7 +720,7 @@ fun MiuixOpenSourceLicenseScreen(onBack: () -> Unit) {
                 SmallTitle(text = "感谢以下开源项目（点击访问主页）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     items.forEach { lib ->
-                        SuperArrow(
+                        ArrowPreference(
                             title = lib.name,
                             summary = "${lib.description}\n${lib.url}",
                             endActions = {
