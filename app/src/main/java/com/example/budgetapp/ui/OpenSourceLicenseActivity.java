@@ -79,7 +79,7 @@ public class OpenSourceLicenseActivity extends AppCompatActivity {
                 new LicenseItem(
                         "Miuix (compose-miuix-ui)",
                         "Apache 2.0",
-                        "澎湃风格 Compose UI 组件与图标库（miuix-android / miuix-icons-android）",
+                        "澎湃风格 Compose UI 组件与图标库（miuix-ui / miuix-preference / miuix-icons-symbol）",
                         "https://github.com/compose-miuix-ui/miuix"
                 ),
                 new LicenseItem(

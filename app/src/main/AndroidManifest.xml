@@ -506,6 +506,13 @@
             android:exported="false"
             android:theme="@style/Theme.BudgetApp" />
 
+        <activity
+            android:name=".pack.FeaturePackActivity"
+            android:label="离线识别组件"
+            android:exported="false"
+            android:theme="@style/Theme.BudgetApp" />
+
+
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"
             android:exported="true"

@@ -1,7 +1,7 @@
 [versions]
 agp = "9.1.1"
 kotlin = "2.4.21"
-miuix = "0.9.5-rc05"
+miuix = "0.9.5-rc06"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
@@ -30,6 +30,4 @@ miuix-nav = { group = "top.yukonga.miuix.kmp", name = "miuix-nav-android", versi
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-

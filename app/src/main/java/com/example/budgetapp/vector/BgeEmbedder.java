@@ -4,10 +4,9 @@ import android.content.Context;
 import android.os.Build;
 import android.util.Log;
 
+import com.example.budgetapp.pack.FeaturePackManager;
+
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
 import java.util.ArrayList;
@@ -52,6 +51,7 @@ public final class BgeEmbedder {
     private volatile boolean ready = false;
     private volatile boolean loading = false;
     private volatile long lastLoadAttempt = 0L;
+    private volatile String lastLoadError = "";
     private final AtomicBoolean warmedUp = new AtomicBoolean(false);
 
     private BgeEmbedder(Context ctx) {
@@ -73,6 +73,10 @@ public final class BgeEmbedder {
         return ready;
     }
 
+    public String getLastLoadError() {
+        return lastLoadError;
+    }
+
     public ExecutorService executor() {
         return exec;
     }
@@ -84,6 +88,11 @@ public final class BgeEmbedder {
     /** 后台预热：加载模型 + 跑一次空推理，避免首次记账卡顿 */
     public void warmUpAsync() {
         if (ready) return;
+        if (!FeaturePackManager.isInstalled(appContext, FeaturePackManager.Pack.VECTOR)) {
+            lastLoadError = "向量模型组件未下载，请等待下载完成或导入离线功能包";
+            FeaturePackManager.requestBackgroundPack(appContext, FeaturePackManager.Pack.VECTOR);
+            return;
+        }
         // 加载失败后 30 秒内不再重试，避免每笔账单都重复解压/建 session
         long now = System.currentTimeMillis();
         if (now - lastLoadAttempt < 30_000L) return;
@@ -116,6 +125,7 @@ public final class BgeEmbedder {
         loading = true;
         long t0 = System.currentTimeMillis();
         try {
+            FeaturePackManager.requireVectorRuntime(appContext);
             if (tokenizer == null) {
                 tokenizer = new BgeTokenizer(appContext);
             }
@@ -123,7 +133,10 @@ public final class BgeEmbedder {
                 throw new IllegalStateException("vocab.txt 加载失败");
             }
 
-            File modelFile = prepareModelFile();
+            File modelFile = FeaturePackManager.vectorModelFile(appContext);
+            if (!modelFile.isFile()) {
+                throw new IllegalStateException("向量模型文件缺失，请重新下载或导入离线功能包");
+            }
             env = OrtEnvironment.getEnvironment();
 
             OrtSession.SessionOptions opts = new OrtSession.SessionOptions();
@@ -132,47 +145,18 @@ public final class BgeEmbedder {
 
             session = env.createSession(modelFile.getAbsolutePath(), opts);
             ready = true;
+            lastLoadError = "";
             VectorConfig.setModelReady(appContext, true);
             Log.i(TAG, "model loaded in " + (System.currentTimeMillis() - t0)
                     + "ms, inputs=" + session.getInputNames());
         } catch (Throwable e) {
             ready = false;
+            lastLoadError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             VectorConfig.setModelReady(appContext, false);
             Log.e(TAG, "model load failed", e);
         } finally {
             loading = false;
         }
-    }
-
-    /** 把 assets 里的 onnx 复制到 filesDir（ORT 需要文件路径，直接读 byte[] 会多占 24MB） */
-    private File prepareModelFile() throws Exception {
-        File dir = new File(appContext.getFilesDir(), "vector");
-        if (!dir.exists() && !dir.mkdirs()) {
-            throw new IllegalStateException("无法创建模型目录");
-        }
-        File out = new File(dir, "bge-small-zh-v1.5-int8.onnx");
-
-        long assetSize = -1;
-        try (InputStream is = appContext.getAssets().open(VectorConfig.MODEL_ASSET)) {
-            assetSize = is.available();
-        } catch (Exception ignored) {
-        }
-
-        if (out.exists() && assetSize > 0 && out.length() == assetSize) {
-            return out;
-        }
-
-        try (InputStream is = appContext.getAssets().open(VectorConfig.MODEL_ASSET);
-             OutputStream os = new FileOutputStream(out)) {
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = is.read(buf)) > 0) {
-                os.write(buf, 0, n);
-            }
-            os.flush();
-        }
-        Log.i(TAG, "model copied to " + out.getAbsolutePath() + " (" + out.length() + " bytes)");
-        return out;
     }
 
     /** 同步编码，调用方需自行保证不在主线程。synchronized：OrtSession 非线程安全 */

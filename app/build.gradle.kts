@@ -22,6 +22,13 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+val abiSplitsEnabled = providers.gradleProperty("abiSplits").orNull?.toBoolean() == true
+val featurePackBaseUrl = (providers.gradleProperty("featurePackBaseUrl").orNull
+    ?: "https://github.com/cypressincloud/Tally/releases/latest/download")
+    .trim()
+    .trimEnd('/')
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "com.example.budgetapp"
@@ -36,12 +43,15 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // ONNX Runtime 只保留真机常用 ABI，去掉 x86 可省约 15MB
+        // 只分发 arm64-v8a，移除 32 位及 x86 原生库。
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            if (!abiSplitsEnabled) {
+                abiFilters += "arm64-v8a"
+            }
         }
 
         buildConfigField("String", "DEFAULT_AA_SYNC_HOST", "\"$defaultAaSyncHost\"")
+        buildConfigField("String", "FEATURE_PACK_BASE_URL", "\"$featurePackBaseUrl\"")
         buildConfigField("boolean", "HAS_QNN_RUNTIME", "false")
     }
 
@@ -60,9 +70,9 @@ android {
         }
     }
 
-    // .onnx 不能被 aapt 压缩，否则 ORT 需要先解压，启动更慢且占双份空间
+    // 只保留简体中文与英文依赖翻译，其余语言资源在打包时裁剪。
     androidResources {
-        noCompress += listOf("onnx")
+        localeFilters += listOf("zh-rCN", "en")
     }
 
     // 导出 Room schema，用于核对迁移 SQL 是否与实体定义一致
@@ -85,6 +95,21 @@ android {
         }
     }
 
+    splits {
+        abi {
+            isEnable = abiSplitsEnabled
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
@@ -92,10 +117,41 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
+            )
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 压缩 .so 可显著减小下载体积；安装时由系统解压。
+            useLegacyPackaging = true
+            // 仅保留轻量占位库；真实 ONNX/OCR 原生库由按需下载包提供。
+            pickFirsts += setOf(
+                "lib/arm64-v8a/libonnxruntime.so",
+                "lib/arm64-v8a/libonnxruntime4j_jni.so",
+                "lib/arm64-v8a/libmlkit_google_ocr_pipeline.so",
+                "**/libc++_shared.so"
+            )
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/DEPENDENCIES.txt",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/NOTICE.md",
+                "META-INF/INDEX.LIST",
+                "META-INF/maven/**",
+                "META-INF/*.kotlin_module",
+                "DebugProbesKt.bin"
             )
         }
     }
@@ -104,14 +160,6 @@ android {
         viewBinding = true
         compose = true
         buildConfig = true
-    }
-
-    packaging {
-        jniLibs {
-            // ONNX Runtime QNN 与 OpenCV 精简包都只带 arm64-v8a；保留系统页对齐。
-            useLegacyPackaging = false
-            pickFirsts += setOf("**/libc++_shared.so")
-        }
     }
 
     compileOptions {
@@ -131,8 +179,6 @@ dependencies {
     val shizukuVersion = "13.1.5"
     implementation("dev.rikka.shizuku:api:$shizukuVersion")
     implementation("dev.rikka.shizuku:provider:$shizukuVersion")
-
-    implementation("androidx.work:work-runtime:2.8.1")
 
     // WorkManager (用于定期静默保活自愈检测)
     implementation("androidx.work:work-runtime:2.9.0")
@@ -165,8 +211,6 @@ dependencies {
     implementation("com.google.code.gson:gson:2.10.1")
 
     implementation("androidx.cardview:cardview:1.0.0")
-
-    implementation("com.google.android.material:material:1.12.0")
 
     implementation("androidx.documentfile:documentfile:1.0.1")
 
@@ -205,6 +249,7 @@ dependencies {
     implementation(libs.miuix.squircle)
     implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.nav)
+
 
     // 12. AA 多人同步（HTTP / WebSocket 与二维码生成/相册解码）
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

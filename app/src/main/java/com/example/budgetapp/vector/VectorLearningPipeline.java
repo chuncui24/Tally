@@ -127,6 +127,17 @@ public final class VectorLearningPipeline {
     }
 
     private static void start(Context ctx, Listener listener, boolean fromLocal, Uri csvUri) {
+        if (!com.example.budgetapp.pack.FeaturePackManager.isInstalled(
+                ctx, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR)) {
+            com.example.budgetapp.pack.FeaturePackManager.requestBackgroundPack(
+                    ctx, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR);
+            post(() -> {
+                if (listener != null) {
+                    listener.onError("向量模型组件未下载，请等待下载完成或导入离线功能包");
+                }
+            });
+            return;
+        }
         if (!RUNNING.compareAndSet(false, true)) {
             post(() -> {
                 if (listener != null) listener.onError("已有学习任务在进行中");

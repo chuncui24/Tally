@@ -28,7 +28,8 @@ public final class VectorConfig {
 
     /** 当前模型版本标识，写入每条向量用于失效判定 */
     public static final String MODEL_VERSION = "bge-small-zh-v1.5-int8-v1";
-    public static final String MODEL_ASSET = "vector/bge-small-zh-v1.5-int8.onnx";
+    /** 按需下载的向量模型组件包内路径 */
+    public static final String MODEL_ASSET = "models/bge-small-zh-v1.5-int8.onnx";
     public static final String VOCAB_ASSET = "vector/vocab.txt";
     public static final int EMBED_DIM = 512;
 

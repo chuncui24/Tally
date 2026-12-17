@@ -1,12 +1,16 @@
 package com.example.budgetapp.miuix
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,12 +27,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Help
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -45,6 +51,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.budgetapp.KeywordSettingActivity
 import com.example.budgetapp.ai.AiConfig
 import com.example.budgetapp.database.AppDatabase
@@ -54,13 +64,17 @@ import com.example.budgetapp.ui.AiCategoryRuleActivity
 import com.example.budgetapp.ui.AiGuideActivity
 import com.example.budgetapp.ui.AiModelManagerActivity
 import com.example.budgetapp.ui.AiPromptEditorActivity
+import com.example.budgetapp.ui.AutoTagSettingsActivity
 import com.example.budgetapp.ui.VectorLearningActivity
+import com.example.budgetapp.pack.FeaturePackActivity
+import com.example.budgetapp.pack.FeaturePackManager
 import com.example.budgetapp.util.AssistantConfig
 import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.RecurringTransactionManager
 import com.example.budgetapp.util.ScreenshotAutoSaveManager
 import com.example.budgetapp.util.ShizukuManager
 import com.example.budgetapp.util.ThemeConfig
+import com.example.budgetapp.util.autotrack.SmsBillParser
 import com.example.budgetapp.vector.VectorConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import com.example.budgetapp.xiaoai.XiaoAiHookConfig
@@ -504,9 +518,34 @@ private fun MiuixAssistantManagerScreen(
     val assistantSp = remember { context.getSharedPreferences("assistant_settings", Context.MODE_PRIVATE) }
 
     var autoTrack by remember { mutableStateOf(config.isEnabled) }
+    var smsBillEnabled by remember { mutableStateOf(SmsBillParser.isEnabled(context)) }
     var assetsEnabled by remember { mutableStateOf(config.isAssetsEnabled) }
     var detailsEnabled by remember { mutableStateOf(config.isDetailsEnabled) }
     var vectorEnabled by remember { mutableStateOf(VectorConfig.isEnabled(context)) }
+    var pendingVectorEnable by remember { mutableStateOf(false) }
+    var packTick by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                packTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val vectorPackReady = remember(packTick) {
+        FeaturePackManager.isInstalled(context, FeaturePackManager.Pack.VECTOR)
+    }
+    LaunchedEffect(packTick, vectorPackReady, pendingVectorEnable) {
+        if (pendingVectorEnable && vectorPackReady) {
+            pendingVectorEnable = false
+            vectorEnabled = true
+            VectorConfig.setEnabled(context, true)
+            com.example.budgetapp.vector.BgeEmbedder.get(context).warmUpAsync()
+            Toast.makeText(context, "向量模型组件已就绪，已开启本地向量智能分类", Toast.LENGTH_SHORT).show()
+        }
+    }
     var xiaoAiEnabled by remember { mutableStateOf(XiaoAiHookConfig.isEnabled(context)) }
     var xiaoAiAutoBk by remember { mutableStateOf(XiaoAiHookConfig.isAutoBookkeepingEnabled(context)) }
     var xiaoAiFallbackAi by remember { mutableStateOf(XiaoAiHookConfig.isFallbackAiEnabled(context)) }
@@ -516,6 +555,20 @@ private fun MiuixAssistantManagerScreen(
         when {
             ShizukuManager.hasShizukuPermission() -> "Shizuku 已授权"
             else -> "未授权或未运行"
+        }
+    }
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.RECEIVE_SMS] == true
+        if (granted) {
+            SmsBillParser.setEnabled(context, true)
+            smsBillEnabled = true
+            Toast.makeText(context, "已开启银行短信自动记账", Toast.LENGTH_SHORT).show()
+        } else {
+            SmsBillParser.setEnabled(context, false)
+            smsBillEnabled = false
+            Toast.makeText(context, "未授予短信权限，无法开启短信记账", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -556,6 +609,44 @@ private fun MiuixAssistantManagerScreen(
                             }
                         )
                         SwitchPreference(
+                            title = "银行短信自动记账",
+                            summary = "读取银行短信并自动记账，需授予短信权限",
+                            checked = smsBillEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    if (ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECEIVE_SMS
+                                        ) == PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        SmsBillParser.setEnabled(context, true)
+                                        smsBillEnabled = true
+                                        Toast.makeText(
+                                            context,
+                                            "已开启银行短信自动记账",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        smsBillEnabled = false
+                                        smsPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.RECEIVE_SMS,
+                                                Manifest.permission.READ_SMS
+                                            )
+                                        )
+                                    }
+                                } else {
+                                    SmsBillParser.setEnabled(context, false)
+                                    smsBillEnabled = false
+                                    Toast.makeText(
+                                        context,
+                                        "已关闭银行短信自动记账",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        )
+                        SwitchPreference(
                             title = "显示资产模块",
                             summary = "在底部导航栏显示资产管理页",
                             checked = assetsEnabled,
@@ -581,16 +672,39 @@ private fun MiuixAssistantManagerScreen(
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                         SwitchPreference(
                             title = "本地向量智能分类",
-                            summary = "离线语义模型自动预测账单分类",
-                            checked = vectorEnabled,
+                            summary = if (vectorPackReady) {
+                                "离线语义模型自动预测账单分类"
+                            } else {
+                                "需先下载约 22.8 MB 向量模型组件，点击开启后前往下载"
+                            },
+                            checked = vectorEnabled && vectorPackReady,
                             onCheckedChange = {
-                                vectorEnabled = it
-                                VectorConfig.setEnabled(context, it)
+                                if (it && !vectorPackReady) {
+                                    pendingVectorEnable = true
+                                    vectorEnabled = false
+                                    Toast.makeText(context, "向量模型组件未下载，正在打开下载页面…", Toast.LENGTH_SHORT).show()
+                                    FeaturePackActivity.start(context, FeaturePackManager.Pack.VECTOR, true)
+                                } else {
+                                    pendingVectorEnable = false
+                                    vectorEnabled = it
+                                    VectorConfig.setEnabled(context, it)
+                                    if (it) {
+                                        com.example.budgetapp.vector.BgeEmbedder.get(context).warmUpAsync()
+                                    }
+                                }
                             }
                         )
                         ArrowPreference(
                             title = "向量学习与样本管理",
+                            summary = if (vectorPackReady) null else "向量模型组件未下载，进入后可查看下载状态",
                             onClick = { context.startActivity(Intent(context, VectorLearningActivity::class.java)) }
+                        )
+                        ArrowPreference(
+                            title = "离线识别组件",
+                            summary = "向量模型 / OCR 引擎按需下载与离线包导入",
+                            onClick = {
+                                FeaturePackActivity.start(context, FeaturePackManager.Pack.VECTOR, false)
+                            }
                         )
                         SwitchPreference(
                             title = "澎湃 OS 小爱 AI 记账劫持",
@@ -645,6 +759,21 @@ private fun MiuixAssistantManagerScreen(
                                 shizukuEnabled = it
                                 assistantSp.edit().putBoolean("shizuku_keep_alive_enabled", it).apply()
                                 onToggleShizuku(it)
+                            }
+                        )
+                    }
+                }
+
+                item {
+                    SmallTitle(text = "自动记账规则")
+                    MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
+                        ArrowPreference(
+                            title = "分类规则",
+                            summary = "按关键词与金额区间自动归类",
+                            onClick = {
+                                context.startActivity(
+                                    Intent(context, AutoTagSettingsActivity::class.java)
+                                )
                             }
                         )
                     }

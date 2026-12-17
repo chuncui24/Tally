@@ -667,10 +667,16 @@ public class XiaoAiBillReceiver extends BroadcastReceiver {
                 if (bmp != null) {
                     try {
                         com.example.budgetapp.ai.ScreenshotOcrHelper ocr = new com.example.budgetapp.ai.ScreenshotOcrHelper();
-                        com.example.budgetapp.ai.OcrExtractResult ocrResult = ocr.extract(bmp);
+                        com.example.budgetapp.ai.OcrExtractResult ocrResult = ocr.extract(context, bmp);
                         if (ocrResult.hasText()) {
                             drafts = client.parseText(context, ocrResult.buildPrompt());
                         }
+                    } catch (com.example.budgetapp.pack.FeaturePackManager.PackNotReadyException packError) {
+                        logTrack(context, "[AI兜底] OCR 组件未下载或校验失败，已触发按需下载/离线提示");
+                        com.example.budgetapp.pack.FeaturePackManager.requestBackgroundPack(
+                                context, com.example.budgetapp.pack.FeaturePackManager.Pack.OCR);
+                    } catch (Exception ocrError) {
+                        logTrack(context, "[AI兜底] OCR 识别失败: " + ocrError.getMessage());
                     } finally {
                         bmp.recycle();
                     }

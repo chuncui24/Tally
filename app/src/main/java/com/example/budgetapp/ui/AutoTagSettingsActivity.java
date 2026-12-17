@@ -38,6 +38,7 @@ public class AutoTagSettingsActivity extends AppCompatActivity {
     private final List<AutoTagStore.Rule> rules = new ArrayList<>();
     private RuleAdapter adapter;
     private TextView emptyView;
+    private boolean attachedMiuixMode = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,6 +46,13 @@ public class AutoTagSettingsActivity extends AppCompatActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
+
+        if (com.example.budgetapp.util.ThemeConfig.isMiuixMode(this)) {
+            attachedMiuixMode = true;
+            com.example.budgetapp.miuix.MiuixAutoTagSettingsEntry.attach(this);
+            return;
+        }
+        attachedMiuixMode = false;
 
         setContentView(R.layout.activity_auto_tag_settings);
 
@@ -74,6 +82,11 @@ public class AutoTagSettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (com.example.budgetapp.util.ThemeConfig.isMiuixMode(this) != attachedMiuixMode) {
+            recreate();
+            return;
+        }
+        if (attachedMiuixMode) return;
         loadRules();
     }
 

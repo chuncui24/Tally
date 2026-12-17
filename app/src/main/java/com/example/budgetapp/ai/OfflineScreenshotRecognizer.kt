@@ -44,7 +44,7 @@ object OfflineScreenshotRecognizer {
                     }
                     return@runBlocking paddleText
                 }
-                val legacy = ScreenshotOcrHelper().extract(bitmap)
+                val legacy = ScreenshotOcrHelper().extract(appContext, bitmap)
                 outcome.engineLabel = "ML Kit · 离线"
                 legacy.rawText
             }

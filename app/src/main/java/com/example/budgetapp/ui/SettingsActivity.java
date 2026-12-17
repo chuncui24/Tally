@@ -1078,6 +1078,9 @@ public class SettingsActivity extends AppCompatActivity {
             case "import_xiaoqing":
                 importXiaoqingLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
                 break;
+            case "import_generic_csv":
+                importGenericCsvLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
+                break;
             case "import_feiya":
                 importFeiyaLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
                 break;
