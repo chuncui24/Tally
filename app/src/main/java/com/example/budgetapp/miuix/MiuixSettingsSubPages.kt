@@ -416,7 +416,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     }
                 }
         ) {
-            // Hero Layer: 柏芸记账 gradient title + Version + Milestone (scales & fades out smoothly on collapse)
+            // Hero Layer: 布卡记账 gradient title + Version + Milestone (scales & fades out smoothly on collapse)
             val heroAlpha = (1f - collapseProgress * 1.35f).coerceIn(0f, 1f)
             val heroScale = 1f - 0.16f * collapseProgress
             if (heroAlpha > 0.01f) {
@@ -433,7 +433,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     androidx.compose.foundation.text.BasicText(
-                        text = "柏芸记账",
+                        text = "布卡记账",
                         style = TextStyle(
                             brush = titleBrush,
                             fontSize = 42.sp,
@@ -522,11 +522,11 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                         )
                         SuperArrow(
                             title = "GitHub 开源地址",
-                            summary = "github.com/cypressincloud/Tally",
+                            summary = "github.com/mikabuka114514/Booka",
                             onClick = {
                                 try {
                                     context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/cypressincloud/Tally"))
+                                        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/mikabuka114514/Booka"))
                                     )
                                 } catch (_: Exception) {
                                     Toast.makeText(context, "无法打开浏览器", Toast.LENGTH_SHORT).show()
@@ -1206,6 +1206,9 @@ internal fun MiuixWebdavScreen(activity: ComponentActivity, onBack: () -> Unit) 
                                 val data = com.example.budgetapp.BackupManager.downloadFromWebDAV(activity, u, usr, pwd)
                                 val db = AppDatabase.getDatabase(activity.applicationContext)
                                 db.runInTransaction {
+                                    // 覆盖式同步会替换交易 ID，旧的导入批次不能再指向新账单。
+                                    db.importBatchDao().deleteAllItems()
+                                    db.importBatchDao().deleteAll()
                                     db.transactionDao().deleteAll()
                                     db.goalDao().deleteAll()
                                     db.assetAccountDao().getAllAssetsSync()?.forEach {

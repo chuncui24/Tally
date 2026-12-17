@@ -925,7 +925,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                             (if (searchKeyword.isNotBlank()) ", 关键词=$searchKeyword" else "")
                         val text = AutoTrackLogManager.formatExportText(logs.reversed(), summary)
                         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cm?.setPrimaryClip(ClipData.newPlainText("柏芸记账_Log", text))
+                        cm?.setPrimaryClip(ClipData.newPlainText("布卡记账_Log", text))
                         Toast.makeText(activity, "已复制 ${logs.size} 条日志", Toast.LENGTH_SHORT).show()
                     }
                 },
@@ -943,7 +943,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                         val text = AutoTrackLogManager.formatExportText(logs.reversed(), summary)
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "柏芸记账 运行日志")
+                            putExtra(Intent.EXTRA_SUBJECT, "布卡记账 运行日志")
                             putExtra(Intent.EXTRA_TEXT, text)
                         }
                         activity.startActivity(Intent.createChooser(shareIntent, "分享日志"))
@@ -1210,7 +1210,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                                                     com.example.budgetapp.util.HapticUtils.tap(hostView)
                                                     val single = "[${entry.time}] [${entry.level}] [${entry.module}] $displaySource: ${entry.message}"
                                                     val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                    cm?.setPrimaryClip(ClipData.newPlainText("柏芸记账_Log_Item", single))
+                                                    cm?.setPrimaryClip(ClipData.newPlainText("布卡记账_Log_Item", single))
                                                     Toast.makeText(activity, "已复制该条日志", Toast.LENGTH_SHORT).show()
                                                 }
                                                 .padding(horizontal = 10.dp, vertical = 4.dp)

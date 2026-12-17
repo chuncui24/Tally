@@ -41,6 +41,13 @@ internal class RecordCalendarTotals {
 
     fun add(tx: Transaction, hours: Double) {
         if (tx.type == 2 || tx.category == "资产互转") return
+        if (tx.excludeFromStats) {
+            // “不计收支”与“不计预算”相互独立：预算口径仍按 excludeFromBudget 记录。
+            if (tx.type == 0 && tx.isSettled && !tx.excludeFromBudget) {
+                budgetExpense += tx.effectiveAmount
+            }
+            return
+        }
         when {
             tx.type == 0 -> {
                 val net = tx.effectiveAmount

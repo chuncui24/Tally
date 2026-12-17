@@ -72,9 +72,32 @@ app/app/src/main/java/com/example/budgetapp/
 │   └── AutoAssetManager.java
 ├── service/            # 后台服务
 │   └── QuickAddTileService.java
+├── entrytemplate/      # 记账模板校验与记录转换
+├── savingplan/         # 存钱计划规则计算、事务管理与存取
+├── assets/             # 资产每日真实快照与净资产口径
+├── batch/              # 交易批量编辑、安全删除与撤销
 ├── BackupManager.java  # 备份管理
 └── MyApplication.java  # Application 类
 ```
+
+### 模板、存钱计划、资产快照与批量操作约定
+- 新表自数据库 v39 起：`entry_templates`、`asset_snapshots`、`saving_plans`、`saving_plan_entries`；升级必须保留历史数据。
+- 模板只预填并走普通记账确认，不自动入账；`EntryTemplateManager` 使用时间戳作为内部 `note`，避免触发旧版按备注匹配负债/借出账户的副作用。
+- 存钱计划的真实转账只能走 `SavingPlanManager` 的事务路径：资产双边更新、生成 `type=2` 交易、写存取明细与计划状态必须同事务；只记进度时不得改资产。
+- 资产快照按 `(accountId, snapshotDay)` 唯一，只记录真实采样；历史日不因后续调账而重写，多币种不混算。
+- 批量编辑只允许安全文本/标记字段；批量删除必须经过 `BulkTransactionManager` 白名单并在同一事务回退资产，复杂账单跳过，禁止直接循环调用不更新余额的 `deleteTransaction`。
+- 数据库 v40 的报销单（`reimbursement_claims/items/payouts/allocations`）只聚合已经存在于 `Transaction.reimbursedAmount` 的报销；整单到账及撤销必须走 `ReimbursementClaimManager` 单事务 FIFO 路径，不能重复记收入或重复加资产。已有账单的报销单禁止改币种；存在整单分摊的账单禁止直接移出。
+- 数据库 v41 新增导入批次表 `import_batches/import_batch_items`；v42 为 `transactions` 增加独立统计排除位 `excludeFromStats`（默认 0）。新增迁移必须保留旧数据，导出架构到 `app/schemas/`。
+- 导入预演只在解析阶段展示、不写库；确认后必须通过 `BackupManager.importBackupDataToDb(context, data, deduplicate, sourceInfo)` 在同一事务内写账单与批次。按批次撤销走 `ImportBatchManager.undoBatchSync`：只删除指纹未变化且通过 `BulkDeletePolicy` 等关联校验的账单；导入路径不改账户余额，撤销也不得反向加减资产。覆盖式恢复（WebDAV 整库覆盖/同步）必须清空导入批次。
+- `excludeFromStats`（不计收支统计）与 `excludeFromBudget`（不计预算）必须独立：统计查询/循环与报表排除前者，`BudgetMath`、`MonthlyBudget` 与 `TodayBudgetWidget` 的预算查询只看后者；两者都不影响资产余额。复制交易、分期生成、撤销恢复和导入指纹都要保留这两个字段。
+- 预算对比/年度视图的预算读取统一走 `MonthlyBudget.resolve`，实际支出口径走 `BudgetMath.spentInMonth`；沿用上月预算只写所选月份独立预算（仅总额模式），设为默认月预算只写 `monthly_budget`，详细分类预算不做按月沿用。
+- 信用卡免息期计算统一走 `CreditCardInterestFreeCalculator`，账单日当天按本期账单保守处理；不包含银行宽限期，避免把估算值说成银行承诺。
+
+### 识别与分类规则约定
+- 默认识别规则集中在 `recognition/RecognitionRulePack.java`，只放支付/收款的强结果短语；不要加入“付款方式”“确认付款”等确认页字段。
+- `KeywordManager.initDefaults()` 使用带版本的种子；已存在的关键词键（包括用户主动清空后的空集合）不得重新写回默认值。
+- OCR 噪声只按整行过滤，不能做无条件 `contains` 删除，避免误删真实商户名；银行简称规范化必须保留已完整名称，并拒绝把无银行上下文的“平安保险”等改成银行。
+- 分类兜底在 `recognition/DefaultCategoryRules.java`：用户规则 > 有效向量/明确模型分类 > 内置规则 > 泛化默认。内置规则不得改写收支类型，也不得返回用户当前未启用的分类。
 
 ## 关键约定
 

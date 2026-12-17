@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Booka</string>
+    <string name="accessibility_service_description">Booka accessibility bookkeeping service for capturing payment and bill information from supported apps.</string>
+</resources>

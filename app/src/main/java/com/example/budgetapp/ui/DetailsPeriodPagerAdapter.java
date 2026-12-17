@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -95,6 +96,7 @@ public class DetailsPeriodPagerAdapter extends RecyclerView.Adapter<DetailsPerio
 
     private final Context appContext;
     private final DetailsAdapter.OnTransactionClickListener itemClickListener;
+    private final DetailsAdapter.OnTransactionClickListener itemLongClickListener;
     private final OnPageDataReadyListener pageDataReadyListener;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService prefetchExecutor = Executors.newSingleThreadExecutor();
@@ -115,12 +117,14 @@ public class DetailsPeriodPagerAdapter extends RecyclerView.Adapter<DetailsPerio
             int initialMode,
             @NonNull LocalDate initialAnchorDate,
             @NonNull DetailsAdapter.OnTransactionClickListener itemClickListener,
+            @Nullable DetailsAdapter.OnTransactionClickListener itemLongClickListener,
             @NonNull OnPageDataReadyListener pageDataReadyListener
     ) {
         this.appContext = context.getApplicationContext();
         this.mode = initialMode;
         this.anchorDate = initialAnchorDate;
         this.itemClickListener = itemClickListener;
+        this.itemLongClickListener = itemLongClickListener;
         this.pageDataReadyListener = pageDataReadyListener;
         sharedBillPool.setMaxRecycledViews(0, 40);
         setHasStableIds(true);
@@ -358,6 +362,9 @@ public class DetailsPeriodPagerAdapter extends RecyclerView.Adapter<DetailsPerio
 
         DetailsAdapter detailsAdapter = new DetailsAdapter();
         detailsAdapter.setOnTransactionClickListener(itemClickListener);
+        if (itemLongClickListener != null) {
+            detailsAdapter.setOnTransactionLongClickListener(itemLongClickListener);
+        }
         detailsAdapter.setAssets(assetList);
         rv.setAdapter(detailsAdapter);
 

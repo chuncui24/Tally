@@ -91,7 +91,7 @@ public interface LedgerDao {
             "COALESCE(SUM(CASE WHEN type = 0 AND category != '资产互转' THEN amount ELSE 0 END), 0) AS totalExpense, " +
             "COALESCE(SUM(CASE WHEN type = 1 AND category != '资产互转' THEN amount ELSE 0 END), 0) AS totalIncome " +
             "FROM transactions " +
-            "WHERE isSettled = 1 " +
+            "WHERE isSettled = 1 AND excludeFromStats = 0 " +
             "GROUP BY ledgerId")
     LiveData<List<LedgerSummary>> getLedgerSummariesLive();
 

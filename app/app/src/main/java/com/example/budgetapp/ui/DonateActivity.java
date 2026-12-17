@@ -66,7 +66,7 @@ public class DonateActivity extends AppCompatActivity {
         if (btnCopyGithubDonate != null) {
             btnCopyGithubDonate.setOnClickListener(v -> {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                cm.setText("https://github.com/cypressincloud/Tally");
+                cm.setText("https://github.com/mikabuka114514/Booka");
                 Toast.makeText(this, "链接已复制到剪切板", Toast.LENGTH_SHORT).show();
             });
         }

@@ -65,6 +65,20 @@
                         android:textStyle="bold"
                         android:textColor="@color/app_blue"
                         android:layout_marginTop="8dp"/>
+
+                    <TextView
+                        android:id="@+id/btn_asset_trend"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="净资产趋势 ›"
+                        android:textColor="@color/app_blue"
+                        android:textSize="12sp" />
                 </LinearLayout>
 
                 <View

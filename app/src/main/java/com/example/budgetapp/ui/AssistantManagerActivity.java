@@ -57,6 +57,12 @@ public class AssistantManagerActivity extends AppCompatActivity {
     // 使用 SwitchCompat
     private SwitchCompat switchAutoTrack;
 
+    /** 银行短信自动记账开关。规则依据：apk_analysis/work/base2_report.md R9/R26。 */
+    private SwitchCompat switchSmsBill;
+
+    /** 短信权限请求码。 */
+    private static final int REQ_SMS_PERMISSION = 2001;
+
     //    private SwitchCompat switchRefundMonitor;
     private SwitchCompat switchAssets;
 
@@ -227,6 +233,7 @@ public class AssistantManagerActivity extends AppCompatActivity {
 
     private void initViews() {
         switchAutoTrack = findViewById(R.id.switchAutoTrack);
+        switchSmsBill = findViewById(R.id.switchSmsBill);
 //        switchRefundMonitor = findViewById(R.id.switchRefundMonitor);
         switchAssets = findViewById(R.id.switchAssets);
         switchDetails = findViewById(R.id.switchDetails); // 新增
@@ -275,6 +282,8 @@ public class AssistantManagerActivity extends AppCompatActivity {
             }
         });
 
+        initSmsBillSwitch();
+
         rvKeywords = findViewById(R.id.rvKeywords);
         rvKeywords.setLayoutManager(new LinearLayoutManager(this));
         adapter = new KeywordAdapter();
@@ -284,6 +293,15 @@ public class AssistantManagerActivity extends AppCompatActivity {
             Intent intent = new Intent(AssistantManagerActivity.this, KeywordSettingActivity.class);
             startActivity(intent);
         });
+
+        // ===== 自动记账分类规则（AutoTag）入口 =====
+        // 规则模型依据：apk_analysis/work/base4_report.md B4-0f
+        View btnAutoTag = findViewById(R.id.btnAutoTagSettings);
+        if (btnAutoTag != null) {
+            btnAutoTag.setOnClickListener(v ->
+                    startActivity(new Intent(AssistantManagerActivity.this,
+                            AutoTagSettingsActivity.class)));
+        }
 
         // ===== 向量模型智能分类 =====
         initVectorCard();
@@ -438,7 +456,7 @@ public class AssistantManagerActivity extends AppCompatActivity {
         com.example.budgetapp.util.CustomDialogHelper.builder(this)
                 .title("未获得 Shizuku 授权")
                 .message("需要 Shizuku 授权，才能免跳转激活无障碍服务并保持后台存活。")
-                .extra("如果之前误点了「拒绝」，请打开 Shizuku → 授权管理 → 找到 柏芸记账 → 允许；\n也可以直接点下方「重新申请」。")
+                .extra("如果之前误点了「拒绝」，请打开 Shizuku → 授权管理 → 找到 布卡记账 → 允许；\n也可以直接点下方「重新申请」。")
                 .cancelText("取消")
                 .confirmText("重新申请")
                 .confirmColorRes(R.color.app_blue)
@@ -698,6 +716,69 @@ public class AssistantManagerActivity extends AppCompatActivity {
             dialog.show();
         }
     }
+
+    // ==================== 银行短信自动记账开关 ====================
+
+    /**
+     * 初始化短信记账开关。
+     *
+     * <p>规则依据：apk_analysis/work/base2_report.md R9（SMS_RECEIVED 广播本地识别）、
+     * R26（机型权限适配）。短信通道默认关闭，需用户在此显式开启并授予短信权限。</p>
+     */
+    private void initSmsBillSwitch() {
+        if (switchSmsBill == null) return;
+        final boolean enabled = com.example.budgetapp.util.autotrack.SmsBillParser.isEnabled(this);
+        switchSmsBill.setChecked(enabled);
+        switchSmsBill.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked) {
+                if (hasSmsPermission()) {
+                    com.example.budgetapp.util.autotrack.SmsBillParser.setEnabled(this, true);
+                    Toast.makeText(this, "已开启银行短信自动记账", Toast.LENGTH_SHORT).show();
+                } else {
+                    // 未授权时先回滚开关状态，再申请权限；授权成功后在回调里置为开启
+                    switchSmsBill.setChecked(false);
+                    requestSmsPermission();
+                }
+            } else {
+                com.example.budgetapp.util.autotrack.SmsBillParser.setEnabled(this, false);
+                Toast.makeText(this, "已关闭银行短信自动记账", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /** 是否已授予读取短信权限。 */
+    private boolean hasSmsPermission() {
+        return ContextCompat.checkSelfPermission(this, android.Manifest.permission.RECEIVE_SMS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** 申请短信权限。 */
+    private void requestSmsPermission() {
+        requestPermissions(new String[]{
+                android.Manifest.permission.RECEIVE_SMS,
+                android.Manifest.permission.READ_SMS
+        }, REQ_SMS_PERMISSION);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQ_SMS_PERMISSION) return;
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            com.example.budgetapp.util.autotrack.SmsBillParser.setEnabled(this, true);
+            if (switchSmsBill != null) switchSmsBill.setChecked(true);
+            Toast.makeText(this, "已开启银行短信自动记账", Toast.LENGTH_SHORT).show();
+        } else {
+            com.example.budgetapp.util.autotrack.SmsBillParser.setEnabled(this, false);
+            if (switchSmsBill != null) switchSmsBill.setChecked(false);
+            Toast.makeText(this, "未授予短信权限，无法开启短信记账", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // ============================================================
 
     private boolean isAccessibilitySettingsOn() {
         int accessibilityEnabled = 0;

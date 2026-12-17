@@ -185,6 +185,12 @@ private fun MiuixReimburseScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
+                        Spacer(Modifier.height(10.dp))
+                        MiuixGlassTextButton(
+                            text = "按项目建报销单 · 整单核销 ›",
+                            onClick = { MiuixReimbursementClaimsActivity.start(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }

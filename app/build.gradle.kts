@@ -43,6 +43,22 @@ android {
         }
 
         buildConfigField("String", "DEFAULT_AA_SYNC_HOST", "\"$defaultAaSyncHost\"")
+        buildConfigField("boolean", "HAS_QNN_RUNTIME", "false")
+    }
+
+    // 通用版保持对旧设备 / 模拟器的兼容；NPU 版打包 QNN ONNX Runtime 与 OpenCV，
+    // 在同一份代码上启用真实的骁龙 Hexagon HTP 加速。
+    flavorDimensions += "runtime"
+    productFlavors {
+        create("standard") {
+            dimension = "runtime"
+            versionNameSuffix = "-standard"
+        }
+        create("npu") {
+            dimension = "runtime"
+            versionNameSuffix = "-npu"
+            buildConfigField("boolean", "HAS_QNN_RUNTIME", "true")
+        }
     }
 
     // .onnx 不能被 aapt 压缩，否则 ORT 需要先解压，启动更慢且占双份空间
@@ -89,6 +105,14 @@ android {
         viewBinding = true
         compose = true
         buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // ONNX Runtime QNN 与 OpenCV 精简包都只带 arm64-v8a；保留系统页对齐。
+            useLegacyPackaging = false
+            pickFirsts += setOf("**/libc++_shared.so")
+        }
     }
 
     compileOptions {
@@ -159,8 +183,13 @@ dependencies {
 
     implementation("com.caverock:androidsvg-aar:1.4")
 
-    // 9. 本地文本向量推理（无障碍智能分类，1.22.0 起支持 16KB 页对齐）
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    // 9. 本地文本向量推理 + PaddleOCR 离线文字识别
+    // 编译期统一按带 QNN 后端的 ORT API 编译；运行时按产品风味选择打包哪套原生库。
+    compileOnly(files("libs/onnxruntime-qnn.aar"))
+    compileOnly(files("libs/opencv-slim.aar"))
+    add("standardImplementation", "com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    add("npuImplementation", files("libs/onnxruntime-qnn.aar"))
+    add("npuImplementation", files("libs/opencv-slim.aar"))
 
     // 10. LSPosed / Xposed Hook API（仅编译期依赖，零体积开销）
     compileOnly("de.robv.android.xposed:api:82")

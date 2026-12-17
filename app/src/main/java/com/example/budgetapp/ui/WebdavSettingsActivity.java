@@ -156,6 +156,9 @@ public class WebdavSettingsActivity extends AppCompatActivity {
 
                                 db.runInTransaction(() -> {
                                     // 1. 清理旧数据
+                                    // 覆盖式恢复会替换交易 ID，旧的导入批次不能再指向新账单。
+                                    db.importBatchDao().deleteAllItems();
+                                    db.importBatchDao().deleteAll();
                                     db.transactionDao().deleteAll();
                                     db.goalDao().deleteAll(); // 清理旧目标
 
@@ -182,6 +185,9 @@ public class WebdavSettingsActivity extends AppCompatActivity {
                                     if (data.goals != null && !data.goals.isEmpty()) {
                                         db.goalDao().insertAll(data.goals);
                                     }
+
+                                    // v9：同一覆盖事务内恢复模板、存钱计划/明细、资产快照。
+                                    com.example.budgetapp.BackupManager.restoreV9DataReplace(db, data);
                                 });
 
                                 // 3. 成功后切回主线程更新 UI

@@ -93,6 +93,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.More
@@ -343,6 +344,14 @@ class MiuixRecordPage(
                         }
                     )
                 }
+                MiuixTopBarCircleButton(
+                    imageVector = MiuixIcons.Regular.Edit,
+                    contentDescription = "记账模板",
+                    onClick = {
+                        HapticUtils.tap(hostView)
+                        com.example.budgetapp.miuix.MiuixEntryTemplateManagerActivity.start(activity)
+                    }
+                )
                 MiuixTopBarCircleButton(
                     imageVector = MiuixIcons.Regular.Add,
                     contentDescription = "记一笔",

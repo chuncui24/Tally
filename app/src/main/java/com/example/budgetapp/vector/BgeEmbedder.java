@@ -1,6 +1,7 @@
 package com.example.budgetapp.vector;
 
 import android.content.Context;
+import android.os.Build;
 import android.util.Log;
 
 import java.io.File;
@@ -103,6 +104,15 @@ public final class BgeEmbedder {
 
     public synchronized void ensureLoaded() {
         if (ready || loading) return;
+        // 本地 ONNX Runtime 仅随 ARM 设备提供；x86 模拟器没有对应 ABI，直接跳过，
+        // 避免 native bridge 转译加载时崩溃。此时向量分类自动退化为关键词规则。
+        String primaryAbi = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0
+                ? Build.SUPPORTED_ABIS[0] : "";
+        if (!primaryAbi.startsWith("arm")) {
+            ready = false;
+            Log.w(TAG, "Skip ONNX vector model on ABI " + primaryAbi);
+            return;
+        }
         loading = true;
         long t0 = System.currentTimeMillis();
         try {

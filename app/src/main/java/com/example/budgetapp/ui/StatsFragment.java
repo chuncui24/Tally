@@ -498,6 +498,7 @@ public class StatsFragment extends Fragment {
         Map<String, Double> categorySums = new HashMap<>();
         double totalScopeAmount = 0;
         for (Transaction t : allTransactions) {
+            if (t.excludeFromStats) continue;
             if (t.date >= startMillis && t.date < endMillis && t.type == currentDetailType) {
                 if (currentDetailType == 1 && "加班".equals(t.category)) continue;
                 categorySums.put(t.category, categorySums.getOrDefault(t.category, 0.0) + t.getEffectiveAmount());
@@ -508,6 +509,7 @@ public class StatsFragment extends Fragment {
 
         List<Transaction> baseList = new ArrayList<>();
         for (Transaction t : allTransactions) {
+            if (t.excludeFromStats) continue;
             if (t.date >= startMillis && t.date < endMillis && t.type == currentDetailType) {
                 if (currentDetailType == 1 && "加班".equals(t.category)) continue;
 
@@ -1664,6 +1666,7 @@ public class StatsFragment extends Fragment {
         Map<String, Double> incomePieCats = new HashMap<>();
 
         for (Transaction t : allTransactions) {
+            if (t.excludeFromStats) continue;
             int index = extractor.getIndex(t);
             if (index != -1) {
                 if (t.type == 1) { // 收入
@@ -2064,6 +2067,7 @@ public class StatsFragment extends Fragment {
         long startMillis = start.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         long endMillis = end.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
         for (Transaction t : allTransactions) {
+            if (t.excludeFromStats) continue;
             if (t.date >= startMillis && t.date < endMillis && t.type == 1 && "加班".equals(t.category)) {
                 return true;
             }
@@ -2083,6 +2087,7 @@ public class StatsFragment extends Fragment {
         Pattern pattern = Pattern.compile("时长:\\s*([0-9.]+)\\s*小时");
 
         for (Transaction t : allTransactions) {
+            if (t.excludeFromStats) continue;
             if (t.date >= startMillis && t.date < endMillis && t.type == 1 && "加班".equals(t.category)) {
                 totalOvertimeIncome += t.amount;
 
@@ -2474,6 +2479,7 @@ public class StatsFragment extends Fragment {
         double expense = 0;
         double income = 0;
         for (Transaction t : pageTx) {
+            if (t.excludeFromStats) continue;
             if (t.type == 0) {
                 expense += t.getEffectiveAmount();
             } else if (t.type == 1 && !"加班".equals(t.category)) {
@@ -2571,6 +2577,7 @@ public class StatsFragment extends Fragment {
             double prevExp = 0;
             double prevInc = 0;
             for (Transaction t : prevTx) {
+                if (t.excludeFromStats) continue;
                 if (t.type == 0) prevExp += t.getEffectiveAmount();
                 else if (t.type == 1 && !"加班".equals(t.category)) prevInc += t.amount;
             }
@@ -2619,6 +2626,7 @@ public class StatsFragment extends Fragment {
         }
         List<Transaction> expenses = new ArrayList<>();
         for (Transaction t : pageTx) {
+            if (t.excludeFromStats) continue;
             if (t.type == 0 && t.getEffectiveAmount() > 0.004) {
                 expenses.add(t);
             }
@@ -2744,6 +2752,7 @@ public class StatsFragment extends Fragment {
         Map<String, int[]> countMap = new HashMap<>();
         Map<String, Double> sumMap = new HashMap<>();
         for (Transaction t : pageTx) {
+            if (t.excludeFromStats) continue;
             if (!t.hasTags()) continue;
             List<String> tagList = com.example.budgetapp.util.TagManager.parseTags(t.tags);
             if (tagList.isEmpty()) continue;
@@ -2842,6 +2851,7 @@ public class StatsFragment extends Fragment {
         Map<String, int[]> countMap = new HashMap<>();
         Map<String, Double> sumMap = new HashMap<>();
         for (Transaction t : pageTx) {
+            if (t.excludeFromStats) continue;
             if (t.type != 0 || t.getEffectiveAmount() <= 0.004) continue;
             String place = extractMerchantName(t);
             if (place.isEmpty()) continue;
@@ -2956,6 +2966,7 @@ public class StatsFragment extends Fragment {
         }
         double totalExpense = 0;
         for (Transaction t : pageTx) {
+            if (t.excludeFromStats) continue;
             if (t.type == 0 && t.getEffectiveAmount() > 0.004) totalExpense += t.getEffectiveAmount();
         }
         if (totalExpense <= 0.001) {
@@ -2978,6 +2989,7 @@ public class StatsFragment extends Fragment {
             Map<LocalDate, Double> dailyMap = new HashMap<>();
             double maxDay = 0;
             for (Transaction t : pageTx) {
+                if (t.excludeFromStats) continue;
                 if (t.type == 0 && t.getEffectiveAmount() > 0.004) {
                     LocalDate d = Instant.ofEpochMilli(t.date).atZone(zone).toLocalDate();
                     double next = dailyMap.getOrDefault(d, 0.0) + t.getEffectiveAmount();
@@ -3000,6 +3012,7 @@ public class StatsFragment extends Fragment {
             int[] slotCounts = new int[4];
             final String[] slotNames = {"早晨 (05-11)", "午间 (11-15)", "晚间 (15-22)", "深夜 (22-05)"};
             for (Transaction t : pageTx) {
+                if (t.excludeFromStats) continue;
                 if (t.type != 0 || t.getEffectiveAmount() <= 0.004) continue;
                 int hour = Instant.ofEpochMilli(t.date).atZone(zone).getHour();
                 int idx;

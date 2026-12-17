@@ -70,7 +70,7 @@ public class DonateActivity extends AppCompatActivity {
         if (btnCopyGithubDonate != null) {
             btnCopyGithubDonate.setOnClickListener(v -> {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-                cm.setText("https://github.com/cypressincloud/Tally");
+                cm.setText("https://github.com/mikabuka114514/Booka");
                 Toast.makeText(this, "链接已复制到剪切板", Toast.LENGTH_SHORT).show();
             });
         }
@@ -125,7 +125,7 @@ public class DonateActivity extends AppCompatActivity {
         values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
         values.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/柏芸记账");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/布卡记账");
         }
 
         Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);

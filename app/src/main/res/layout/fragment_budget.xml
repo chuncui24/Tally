@@ -142,6 +142,22 @@
             android:layout_marginBottom="12dp"
             android:visibility="gone"/>
 
+        <TextView
+            android:id="@+id/btn_savings_plan"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="24dp"
+            android:layout_marginBottom="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingVertical="4dp"
+            android:paddingEnd="8dp"
+            android:text="存钱计划  ·  把目标变成每期可执行的计划 ›"
+            android:textColor="@color/app_blue"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/vp_budget"
             android:layout_width="match_parent"

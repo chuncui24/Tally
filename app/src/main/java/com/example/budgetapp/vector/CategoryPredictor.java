@@ -100,7 +100,7 @@ public final class CategoryPredictor {
                     ? CategoryManager.getIncomeCategories(ctx)
                     : CategoryManager.getExpenseCategories(ctx);
 
-            return decide(ctx, store, idx, q, type, cats);
+            return decide(ctx, store, idx, q, type, cats, core);
         } catch (Throwable e) {
             Log.e(TAG, "predict failed", e);
             return null;
@@ -109,7 +109,7 @@ public final class CategoryPredictor {
 
     private static Prediction decide(Context ctx, CategoryVectorStore store,
                                      CategoryVectorStore.Index idx, float[] q,
-                                     int type, List<String> cats) {
+                                     int type, List<String> cats, String coreText) {
         float alpha = VectorConfig.alpha(ctx);
         float gamma = VectorConfig.gamma(ctx);
         float tHigh = VectorConfig.high(ctx);
@@ -280,6 +280,14 @@ public final class CategoryPredictor {
             subAccepted = false;
         }
 
+        if (subAccepted) {
+            // 分类体系元数据：兜底二级不自动预测；跨大类子类必须有上下文词，且不能被否定词否决。
+            if (!com.example.budgetapp.recognition.CategoryTaxonomy.isAutoPredictable(type, bestCat, bestSub)
+                    || !com.example.budgetapp.recognition.CategoryTaxonomy.allowsText(type, bestCat, bestSub, coreText)) {
+                subAccepted = false;
+                Log.d(TAG, "sub reject by taxonomy: " + bestCat + "/" + bestSub);
+            }
+        }
         if (subAccepted) {
             p.subCategory = bestSub;
             p.subScore = bestSubScore;

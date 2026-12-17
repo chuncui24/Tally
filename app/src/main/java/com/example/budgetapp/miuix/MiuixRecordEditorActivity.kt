@@ -214,6 +214,7 @@ private fun MiuixRecordEditorScreen(
     var remarkText by remember { mutableStateOf("") }
     var photoPath by remember { mutableStateOf("") }
     var excludeFromBudget by remember { mutableStateOf(false) }
+    var excludeFromStats by remember { mutableStateOf(false) }
     var markPendingReimburse by remember { mutableStateOf(false) }
     var amortizeEnabled by remember { mutableStateOf(false) }
     var amortizeMonthsText by remember { mutableStateOf("12") }
@@ -299,6 +300,7 @@ private fun MiuixRecordEditorScreen(
         photoPath = tx.photoPath ?: ""
         targetObjectText = tx.targetObject ?: ""
         excludeFromBudget = tx.excludeFromBudget
+        excludeFromStats = tx.excludeFromStats
         markPendingReimburse = tx.type == 0 && tx.reimburseStatus == Transaction.REIMBURSE_PENDING
         amortizeEnabled = tx.type == 0 && tx.amortizeMonths >= 2
         if (tx.amortizeMonths >= 2) {
@@ -435,6 +437,7 @@ private fun MiuixRecordEditorScreen(
             this.subCategory = if (txType == 0 || txType == 1) selectedSubCategory else ""
             this.targetObject = finalTarget
             this.excludeFromBudget = if (txType == 0) excludeFromBudget else false
+            this.excludeFromStats = if (txType == 0 || txType == 1) excludeFromStats else false
             if (txType == 0) {
                 val prevReimbursed = existingTx?.reimbursedAmount ?: 0.0
                 val clampedReimbursed = prevReimbursed.coerceIn(0.0, amount)
@@ -1177,6 +1180,19 @@ private fun MiuixRecordEditorScreen(
                             title = "不计入本月预算",
                             checked = excludeFromBudget,
                             onCheckedChange = { excludeFromBudget = it }
+                        )
+                    }
+                    if (typeTabIndex == 0 || typeTabIndex == 1) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            thickness = 0.5.dp,
+                            color = dividerColor
+                        )
+                        SuperSwitch(
+                            title = "不计入收支统计",
+                            summary = "代收代付、过账资金可开启；不影响资产余额，也与预算标记相互独立",
+                            checked = excludeFromStats,
+                            onCheckedChange = { excludeFromStats = it }
                         )
                     }
                     if (typeTabIndex == 0 && !isAaLedgerSelected) {

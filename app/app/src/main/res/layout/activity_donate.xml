@@ -129,7 +129,7 @@
         style="@style/Widget.MaterialComponents.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="https://github.com/cypressincloud/Tally"
+        android:text="https://github.com/mikabuka114514/Booka"
         android:textSize="12sp"
         android:textAllCaps="false"
         android:textColor="#888888"

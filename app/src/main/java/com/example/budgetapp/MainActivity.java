@@ -609,7 +609,7 @@ public class MainActivity extends AppCompatActivity {
                     if (which == 0) {
                         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
                         String timeStr = sdf.format(new Date()).replace(":", "-"); 
-                        String fileName = "柏芸记账 " + timeStr + ".zip";
+                        String fileName = "布卡记账 " + timeStr + ".zip";
                         exportLauncher.launch(fileName);
                     }
                     else {
@@ -644,6 +644,9 @@ public class MainActivity extends AppCompatActivity {
                 e.printStackTrace();
             }
         }).start();
+
+        // 【资产快照】前台补采节流执行；写入在后台线程，失败不影响首页。
+        com.example.budgetapp.assets.AssetSnapshotManager.captureIfDue(getApplicationContext());
 
         if (attachedMiuixMode) {
             applyCustomBackground();

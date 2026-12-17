@@ -6,6 +6,7 @@ import android.util.Log;
 
 import com.example.budgetapp.BackupManager;
 import com.example.budgetapp.ai.TransactionDraft;
+import com.example.budgetapp.recognition.DefaultCategoryRules;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -174,6 +175,7 @@ public class AiCategoryRuleManager {
             return;
         }
         
+        boolean userRuleApplied = false;
         List<CategoryRule> rules = getRules(context);
         for (CategoryRule rule : rules) {
             if (matchesKeyword(draft.note, rule.getKeyword())) {
@@ -188,9 +190,59 @@ public class AiCategoryRuleManager {
                 }
                 Log.d(TAG, "Applied rule: " + rule.getKeyword() + " -> " + rule.getCategory() + 
                       (rule.getSubCategory().isEmpty() ? "" : " > " + rule.getSubCategory()));
+                userRuleApplied = true;
                 break;
             }
         }
+
+        // 用户规则优先；没有命中时，仅当模型只给出“其他/购物/无效分类”等泛化值，才用内置商户规则细化。
+        // 内置规则不会改写 draft.type，也不会覆盖模型给出的明确分类。
+        if (!userRuleApplied) {
+            DefaultCategoryRules.Match builtIn = DefaultCategoryRules.match(context, draft.note, draft.type);
+            if (builtIn != null) {
+                boolean generic = DefaultCategoryRules.isGenericOrInvalid(context, draft.type, draft.category);
+                boolean sameParentNeedsSub = !generic
+                        && (draft.subCategory == null || draft.subCategory.trim().isEmpty())
+                        && builtIn.category.equals(draft.category)
+                        && !builtIn.subCategory.isEmpty();
+                if (generic) {
+                    draft.category = builtIn.category;
+                    draft.subCategory = builtIn.subCategory;
+                } else if (sameParentNeedsSub) {
+                    draft.subCategory = builtIn.subCategory;
+                } else {
+                    return;
+                }
+                Log.d(TAG, "Applied builtin rule: " + builtIn.keyword + " -> " + draft.category
+                        + (draft.subCategory == null || draft.subCategory.isEmpty() ? "" : " > " + draft.subCategory));
+            }
+        }
+    }
+
+    /**
+     * 查找与给定收支类型/文本匹配的用户规则，并校验目标分类仍在用户当前启用的分类树中。
+     * 用于把所有入口（离线截图、小爱自动记账、无障碍确认）统一到同一份用户规则，
+     * 而不是只在在线 AI 草稿映射里生效。命中后不修改类型，避免跨类型默认兜底把收支写反。
+     */
+    public static CategoryRule findMatchingRule(Context context, int txType, String text) {
+        if (context == null || text == null || text.trim().isEmpty()) return null;
+        List<String> parents = txType == 1
+                ? CategoryManager.getIncomeCategories(context)
+                : CategoryManager.getExpenseCategories(context);
+        if (parents == null || parents.isEmpty()) return null;
+        List<CategoryRule> rules = getRules(context);
+        for (CategoryRule rule : rules) {
+            if (rule == null || rule.getType() != txType || !matchesKeyword(text, rule.getKeyword())) continue;
+            String category = rule.getCategory();
+            if (category == null || !parents.contains(category)) continue;
+            String sub = rule.getSubCategory() == null ? "" : rule.getSubCategory().trim();
+            if (!sub.isEmpty()) {
+                List<String> subs = CategoryManager.getSubCategories(context, category);
+                if (!CategoryManager.isSubCategoryEnabled(context) || subs == null || !subs.contains(sub)) sub = "";
+            }
+            return new CategoryRule(rule.getKeyword(), category, sub, txType);
+        }
+        return null;
     }
 
     /**

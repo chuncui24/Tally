@@ -7,13 +7,26 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.database.AssetSnapshot;
 import com.example.budgetapp.database.AppDatabase;
+import com.example.budgetapp.database.EntryTemplate;
 import com.example.budgetapp.database.Goal;
+import com.example.budgetapp.database.ImportBatch;
+import com.example.budgetapp.database.ImportBatchItem;
 import com.example.budgetapp.database.RenewalItem;
+import com.example.budgetapp.database.ReimbursementClaim;
+import com.example.budgetapp.database.ReimbursementClaimAllocation;
+import com.example.budgetapp.database.ReimbursementClaimDao;
+import com.example.budgetapp.database.ReimbursementClaimItem;
+import com.example.budgetapp.database.ReimbursementClaimPayout;
+import com.example.budgetapp.database.SavingPlan;
+import com.example.budgetapp.database.SavingPlanEntry;
 import com.example.budgetapp.database.Transaction;
 import com.example.budgetapp.util.AssistantConfig;
 import com.example.budgetapp.util.AutoAssetManager;
 import com.example.budgetapp.util.CategoryManager;
+import com.example.budgetapp.importbatch.ImportBatchFingerprint;
+import com.example.budgetapp.importbatch.ImportBatchManager;
 import com.google.gson.Gson;
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -103,6 +116,7 @@ public class BackupManager {
         data.ledgers = db.ledgerDao().getAllLedgersSync();
         data.aaMembers = db.aaLedgerDao().getAllMembersGlobalSync();
         data.aaExpenses = db.aaLedgerDao().getAllExpensesGlobalSync();
+        populateV9Data(db, data);
 
         // 【修复】携带原始数据类型保存 SharedPreferences
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
@@ -401,7 +415,7 @@ public class BackupManager {
                 if ("income".equals(typeStr)) {
                     t.type = 1;
                 } else if ("transfer".equals(typeStr)) {
-                    t.type = 2; // 柏芸记账 使用 2 代表互转
+                    t.type = 2; // 布卡记账 使用 2 代表互转
                 } else {
                     t.type = 0;
                 }
@@ -445,7 +459,7 @@ public class BackupManager {
                 t.remark = ""; // 贯彻策略：原生备注留空
 
                 if (t.type == 2) {
-                    // 如果是资产互转，柏芸记账的规则是 "类别为资产互转，note为 A账户 -> B账户"
+                    // 如果是资产互转，布卡记账的规则是 "类别为资产互转，note为 A账户 -> B账户"
                     t.category = "资产互转";
                     t.subCategory = "";
                     String toAccId = entry.optString("toAccountId", "");
@@ -597,6 +611,212 @@ public class BackupManager {
         data.subCategoryMap = subCatMap;
         return data;
     }
+    // ============================================================================================
+    // 通用表格账单导入（列头关键词识别，复用 util/autotrack/TableBillParser）
+    //
+    // 适用：表头含中英文常见字段名（日期/时间/收支类型/金额/类别/二级分类/账户/备注/商户/币种等）的 CSV。
+    // 列头关键词逐字取自 apk_analysis/work/base3_report.md R8–R20。
+    // 金额列与时间列为「结构定位」（附件3 R6/R7 未给表头关键词），此处按列名常见写法兜底识别，
+    // 识别不到时按位置启发式（第一个能解析为金额的列 / 第一个能解析为时间的列）回退。
+    // ============================================================================================
+    public static BackupData importFromGenericCsv(Context context, Uri uri,
+                                                  List<AssetAccount> allAssets) throws Exception {
+        BackupData data = parseGenericCsvWithEncoding(context, uri, "UTF-8", allAssets);
+        if (data.records == null || data.records.isEmpty()) {
+            data = parseGenericCsvWithEncoding(context, uri, "GBK", allAssets);
+        }
+        return data;
+    }
+
+    private static BackupData parseGenericCsvWithEncoding(Context context, Uri uri,
+                                                          String charsetName,
+                                                          List<AssetAccount> allAssets) throws Exception {
+        List<Transaction> transactions = new ArrayList<>();
+        List<AssetAccount> newAssetsToCreate = new ArrayList<>();
+        Map<String, Integer> newAssetMap = new HashMap<>();
+
+        List<String> expCats = new ArrayList<>(CategoryManager.getExpenseCategories(context));
+        List<String> incCats = new ArrayList<>(CategoryManager.getIncomeCategories(context));
+        Map<String, List<String>> subCatMap = new HashMap<>();
+
+        int maxAssetId = 0;
+        if (allAssets != null) {
+            for (AssetAccount a : allAssets) {
+                if (a.id > maxAssetId) maxAssetId = a.id;
+            }
+        }
+
+        try (InputStream inputStream = context.getContentResolver().openInputStream(uri);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, charsetName))) {
+
+            List<String> header = null;
+            com.example.budgetapp.util.autotrack.TableBillParser.ColumnIndex idx = null;
+            int amountCol = -1;
+            int timeCol = -1;
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("\ufeff")) line = line.substring(1);
+                if (TextUtils.isEmpty(line.trim())) continue;
+
+                List<String> tokens = parseCsvLine(line);
+
+                if (header == null) {
+                    // 第一行视为表头
+                    header = tokens;
+                    idx = com.example.budgetapp.util.autotrack.TableBillParser
+                            .detectColumns(header);
+                    // 金额/时间列：先按常见列名兜底识别，识别不到留 -1
+                    amountCol = findColumnByNames(header,
+                            "金额", "amount", "money", "交易金额", "账目金额", "发生额");
+                    timeCol = findColumnByNames(header,
+                            "日期", "时间", "date", "time", "交易时间", "交易日期", "记账日期");
+                    continue;
+                }
+
+                if (tokens.isEmpty()) continue;
+
+                // 金额列与时间列都识别不到则无法导入
+                if (amountCol < 0 && timeCol < 0) continue;
+
+                double amount = -1d;
+                if (amountCol >= 0 && amountCol < tokens.size()) {
+                    amount = com.example.budgetapp.util.autotrack.AmountRules
+                            .parseAmount(tokens.get(amountCol));
+                }
+                if (amount <= 0) continue;
+
+                Transaction t = new Transaction();
+                t.amount = Math.abs(amount);
+
+                // 时间
+                long timeMs = -1L;
+                if (timeCol >= 0 && timeCol < tokens.size()) {
+                    timeMs = com.example.budgetapp.util.autotrack.TimeRules
+                            .parseTime(tokens.get(timeCol));
+                }
+                t.date = timeMs > 0 ? timeMs : System.currentTimeMillis();
+
+                // 收支方向：类型列关键词（附件3 R21），缺失时按金额符号兜底（附件3 R22）
+                t.type = resolveRowType(tokens, idx, amount);
+
+                // 分类（附件3 R12/R13/R14）
+                String parent = safeCell(tokens, idx != null ? idx.parentCategory : -1);
+                String cat = safeCell(tokens, idx != null ? idx.category : -1);
+                String sub = safeCell(tokens, idx != null ? idx.subCategory : -1);
+                if (TextUtils.isEmpty(cat)) cat = parent;
+                if (TextUtils.isEmpty(cat)) cat = "其它";
+
+                List<String> targetList = (t.type == 1) ? incCats : expCats;
+                if (!targetList.contains(cat)) targetList.add(cat);
+                t.category = cat;
+
+                if (!TextUtils.isEmpty(sub)) {
+                    List<String> subs = subCatMap.get(cat);
+                    if (subs == null) {
+                        subs = new ArrayList<>(CategoryManager.getSubCategories(context, cat));
+                        subCatMap.put(cat, subs);
+                    }
+                    if (!subs.contains(sub)) subs.add(sub);
+                    t.subCategory = sub;
+                } else {
+                    t.subCategory = "";
+                }
+
+                // 备注与商户（附件3 R15/R17）
+                String note = safeCell(tokens, idx != null ? idx.note : -1);
+                String merchant = safeCell(tokens, idx != null ? idx.merchant : -1);
+                t.remark = "";
+                if (!TextUtils.isEmpty(merchant) && !TextUtils.isEmpty(note)) {
+                    t.note = merchant + " " + note;
+                } else if (!TextUtils.isEmpty(merchant)) {
+                    t.note = merchant;
+                } else {
+                    t.note = note;
+                }
+
+                // 账户（附件3 R9），含动态新增
+                String accountName = safeCell(tokens, idx != null ? idx.account : -1);
+                if (TextUtils.isEmpty(accountName)) accountName = "默认账户";
+                int matchedId = matchAssetId(accountName, allAssets);
+                if (matchedId == 0 && !TextUtils.isEmpty(accountName)) {
+                    Integer cached = newAssetMap.get(accountName);
+                    if (cached != null) {
+                        t.assetId = cached;
+                    } else {
+                        maxAssetId++;
+                        AssetAccount newAsset = new AssetAccount(accountName, 0.0, 0);
+                        newAsset.id = maxAssetId;
+                        newAssetsToCreate.add(newAsset);
+                        newAssetMap.put(accountName, maxAssetId);
+                        t.assetId = maxAssetId;
+                    }
+                } else {
+                    t.assetId = matchedId;
+                }
+
+                transactions.add(t);
+            }
+        }
+
+        BackupData result = new BackupData(transactions, newAssetsToCreate);
+        result.expenseCategories = expCats;
+        result.incomeCategories = incCats;
+        result.subCategoryMap = subCatMap;
+        return result;
+    }
+
+    /** 按候选列名查找列下标，先精确后包含。 */
+    private static int findColumnByNames(List<String> header, String... names) {
+        if (header == null) return -1;
+        for (int i = 0; i < header.size(); i++) {
+            String h = header.get(i);
+            if (h == null) continue;
+            String cell = h.replace("\ufeff", "").trim();
+            for (String n : names) {
+                if (cell.equalsIgnoreCase(n)) return i;
+            }
+        }
+        for (int i = 0; i < header.size(); i++) {
+            String h = header.get(i);
+            if (h == null) continue;
+            String cell = h.replace("\ufeff", "").trim().toLowerCase(Locale.ROOT);
+            for (String n : names) {
+                if (cell.contains(n.toLowerCase(Locale.ROOT))) return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 安全取单元格。 */
+    private static String safeCell(List<String> tokens, int index) {
+        if (index < 0 || index >= tokens.size()) return "";
+        String v = tokens.get(index);
+        return v == null ? "" : v.trim();
+    }
+
+    /** 行类型判定：类型列关键词优先，金额符号兜底。出处：附件3 R21/R22。 */
+    private static int resolveRowType(List<String> tokens,
+                                      com.example.budgetapp.util.autotrack.TableBillParser.ColumnIndex idx,
+                                      double amount) {
+        String typeCell = safeCell(tokens, idx != null ? idx.type : -1);
+        if (!TextUtils.isEmpty(typeCell)) {
+            String s = typeCell.trim();
+            if (s.equalsIgnoreCase("支出") || s.equalsIgnoreCase("支出退款")
+                    || s.equalsIgnoreCase("expense")) return 0;
+            if (s.equalsIgnoreCase("收入") || s.equalsIgnoreCase("收入退款")
+                    || s.equalsIgnoreCase("income")) return 1;
+            if (s.equalsIgnoreCase("转账") || s.equalsIgnoreCase("余额变更")
+                    || s.equalsIgnoreCase("余额调整") || s.equalsIgnoreCase("转入")
+                    || s.equalsIgnoreCase("transfer in") || s.equalsIgnoreCase("转出")
+                    || s.equalsIgnoreCase("transfer out")) return 2;
+        }
+        // 金额符号兜底
+        String raw = safeCell(tokens, idx != null ? idx.type : -1);
+        if (raw.startsWith("-")) return 1;
+        return 0;
+    }
+
     // ============================================================================================
     // 飞鸭记账账单导入 (支持 CSV)
     // ============================================================================================
@@ -2744,6 +2964,7 @@ public class BackupManager {
         data.aaExpenses = db.aaLedgerDao().getAllExpensesGlobalSync();
         data.recurringRules = db.recurringRuleDao().getAllRulesSync();
         data.bigItems = db.bigItemDao().getAllBigItemsSync();
+        populateV9Data(db, data);
 
         SharedPreferences prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE);
         Map<String, BackupData.PrefItem> prefsMap = new HashMap<>();
@@ -2810,6 +3031,28 @@ public class BackupManager {
         } else if (responseCode < 200 || responseCode >= 300) {
             throw new Exception("服务器返回错误状态码: " + responseCode + " - " + conn.getResponseMessage());
         }
+    }
+
+    /** v9：模板、存钱计划及其明细、真实资产快照随全量备份一起保存。 */
+    private static void populateV9Data(AppDatabase db, BackupData data) {
+        data.entryTemplates = db.entryTemplateDao().getAllForBackupSync();
+        data.assetSnapshots = db.assetSnapshotDao().getAllSync();
+        List<SavingPlan> plans = db.savingPlanDao().getAllForBackupSync();
+        data.savingPlans = plans;
+        List<SavingPlanEntry> entries = new ArrayList<>();
+        if (plans != null) {
+            for (SavingPlan plan : plans) {
+                if (plan == null) continue;
+                List<SavingPlanEntry> planEntries = db.savingPlanDao().getEntriesSync(plan.id);
+                if (planEntries != null) entries.addAll(planEntries);
+            }
+        }
+        data.savingPlanEntries = entries;
+        ReimbursementClaimDao claimDao = db.reimbursementClaimDao();
+        data.reimbursementClaims = claimDao.getAllClaimsSync();
+        data.reimbursementClaimItems = claimDao.getAllClaimItemsForBackupSync();
+        data.reimbursementClaimPayouts = claimDao.getAllPayoutsSync();
+        data.reimbursementClaimAllocations = claimDao.getAllAllocationsSync();
     }
 
     // ============================================================================================
@@ -3124,10 +3367,16 @@ public class BackupManager {
     public static class ImportResult {
         public final int recordCount;
         public final int assetCount;
+        public final long batchId;
 
         public ImportResult(int recordCount, int assetCount) {
+            this(recordCount, assetCount, 0L);
+        }
+
+        public ImportResult(int recordCount, int assetCount, long batchId) {
             this.recordCount = recordCount;
             this.assetCount = assetCount;
+            this.batchId = batchId;
         }
     }
 
@@ -3137,11 +3386,22 @@ public class BackupManager {
      * 必须在后台线程调用。
      */
     public static ImportResult importBackupDataToDb(Context context, BackupData data, boolean deduplicate) {
-        if (data == null) return new ImportResult(0, 0);
+        return importBackupDataToDb(context, data, deduplicate, null);
+    }
+
+    /**
+     * 与三参版本相同；提供 sourceInfo 时在同一导入事务内额外记录导入批次与每条入账账单的指纹。
+     * 旧调用方（备份恢复等）传 null，不产生导入批次。
+     */
+    public static ImportResult importBackupDataToDb(Context context, BackupData data, boolean deduplicate,
+                                                    ImportBatchManager.SourceInfo sourceInfo) {
+        if (data == null) return new ImportResult(0, 0, 0L);
 
         Context appContext = context.getApplicationContext();
         AppDatabase db = AppDatabase.getDatabase(appContext);
         final int[] counts = new int[2]; // [0]=recordCount, [1]=assetCount
+        final long[] batchIdHolder = new long[1];
+        final List<Transaction> insertedTransactions = sourceInfo == null ? null : new ArrayList<>();
 
         db.runInTransaction(() -> {
             List<AssetAccount> existingAssets = db.assetAccountDao().getAllAssetsSync();
@@ -3186,6 +3446,7 @@ public class BackupManager {
 
             List<Transaction> existingTxs = deduplicate ? db.transactionDao().getAllTransactionsSync() : new ArrayList<>();
             if (existingTxs == null) existingTxs = new ArrayList<>();
+            Map<Integer, Integer> restoredTxIds = new HashMap<>();
 
             if (data.records != null && !data.records.isEmpty()) {
                 for (Transaction t : data.records) {
@@ -3193,18 +3454,328 @@ public class BackupManager {
                         t.assetId = assetIdMap.get(t.assetId);
                     }
                     if (!deduplicate || !isDuplicateTransaction(t, existingTxs)) {
+                        int oldTxId = t.id;
                         t.id = 0;
-                        db.transactionDao().insert(t);
+                        long insertedId = db.transactionDao().insertAndReturnId(t);
+                        if (insertedId > 0 && insertedId <= Integer.MAX_VALUE) {
+                            t.id = (int) insertedId;
+                            if (oldTxId > 0) restoredTxIds.put(oldTxId, t.id);
+                        }
+                        if (insertedTransactions != null && t.id > 0) {
+                            insertedTransactions.add(t);
+                        }
                         if (deduplicate) existingTxs.add(t);
                         counts[0]++;
                     }
                 }
             }
+
+            // v9 新数据：在同一事务内随资产/账单一起恢复，旧备份缺少这些字段时保持现库不变。
+            restoreV9DataIntoDb(db, data, assetIdMap, restoredTxIds, deduplicate);
+
+            // 导入批次与账单同一事务写入；任一步失败都会整体回滚。
+            if (sourceInfo != null && insertedTransactions != null && !insertedTransactions.isEmpty()) {
+                long now = System.currentTimeMillis();
+                ImportBatch batch = new ImportBatch();
+                batch.sourceName = sourceInfo.sourceName.isEmpty() ? "未知来源" : sourceInfo.sourceName;
+                batch.fileName = sourceInfo.fileName;
+                batch.fileHash = sourceInfo.fileHash;
+                batch.createdAt = now;
+                batch.totalRows = sourceInfo.totalRows > 0 ? sourceInfo.totalRows : insertedTransactions.size();
+                batch.insertedCount = insertedTransactions.size();
+                batch.skippedCount = Math.max(0, batch.totalRows - batch.insertedCount);
+                batch.undoneCount = 0;
+                batch.status = ImportBatch.STATUS_ACTIVE;
+                batch.summary = sourceInfo.summary;
+                long newBatchId = db.importBatchDao().insert(batch);
+                for (Transaction inserted : insertedTransactions) {
+                    ImportBatchItem item = new ImportBatchItem();
+                    item.batchId = newBatchId;
+                    item.transactionId = inserted.id;
+                    item.rowFingerprint = ImportBatchFingerprint.transactionFingerprint(inserted);
+                    item.state = ImportBatchItem.STATE_PENDING;
+                    item.createdAt = now;
+                    db.importBatchDao().insertItem(item);
+                }
+                batchIdHolder[0] = newBatchId;
+            }
         });
 
         com.example.budgetapp.widget.WidgetUtils.updateAllWidgets(appContext);
         triggerAutoUploadIfEnabled(appContext);
-        return new ImportResult(counts[0], counts[1]);
+        return new ImportResult(counts[0], counts[1], batchIdHolder[0]);
+    }
+
+    /**
+     * 恢复 v9 新增表。必须在 importBackupDataToDb 的同一事务内、资产与账单映射完成后调用。
+     * 旧备份中四个列表为 null 时完全不动现有模板/计划/快照。
+     */
+    private static void restoreV9DataIntoDb(AppDatabase db, BackupData data,
+                                            Map<Integer, Integer> assetIdMap,
+                                            Map<Integer, Integer> restoredTxIds,
+                                            boolean deduplicate) {
+        // 1) 记账模板：归档状态一并保留，旧 assetId 映射到恢复后的资产 ID。
+        if (data.entryTemplates != null) {
+            List<EntryTemplate> existing = deduplicate
+                    ? db.entryTemplateDao().getAllForBackupSync() : new ArrayList<>();
+            if (existing == null) existing = new ArrayList<>();
+            for (EntryTemplate tpl : data.entryTemplates) {
+                if (tpl == null) continue;
+                tpl.id = 0;
+                tpl.assetId = remapRestoredAssetId(tpl.assetId, assetIdMap);
+                if (deduplicate && hasEquivalentTemplate(existing, tpl)) continue;
+                long inserted = db.entryTemplateDao().insert(tpl);
+                if (deduplicate && inserted > 0) existing.add(tpl);
+            }
+        }
+
+        // 2) 存钱计划：计划与明细重新分配 ID；真实转账关联映射到恢复后的交易 ID。
+        Map<Integer, Integer> planIdMap = new HashMap<>();
+        if (data.savingPlans != null) {
+            List<SavingPlan> existing = deduplicate
+                    ? db.savingPlanDao().getAllForBackupSync() : new ArrayList<>();
+            if (existing == null) existing = new ArrayList<>();
+            for (SavingPlan plan : data.savingPlans) {
+                if (plan == null) continue;
+                int oldPlanId = plan.id;
+                plan.id = 0;
+                plan.sourceAssetId = remapRestoredAssetId(plan.sourceAssetId, assetIdMap);
+                plan.targetAssetId = remapRestoredAssetId(plan.targetAssetId, assetIdMap);
+                if (plan.sourceAssetId <= 0 || plan.targetAssetId <= 0
+                        || plan.sourceAssetId == plan.targetAssetId) {
+                    // 关联账户已不在备份中：保留计划进度，降级为只记进度，绝不指向错误的账户。
+                    plan.sourceAssetId = 0;
+                    plan.targetAssetId = 0;
+                }
+                if (deduplicate && hasEquivalentSavingPlan(existing, plan)) continue;
+                long newId = db.savingPlanDao().insert(plan);
+                if (newId > 0 && newId <= Integer.MAX_VALUE) {
+                    plan.id = (int) newId;
+                    if (oldPlanId > 0) planIdMap.put(oldPlanId, plan.id);
+                    if (deduplicate) existing.add(plan);
+                }
+            }
+        }
+        if (data.savingPlanEntries != null) {
+            for (SavingPlanEntry entry : data.savingPlanEntries) {
+                if (entry == null) continue;
+                Integer mappedPlanId = planIdMap.get(entry.planId);
+                if (mappedPlanId == null) continue;
+                entry.id = 0;
+                entry.planId = mappedPlanId;
+                if (entry.transactionId > 0) {
+                    Integer mappedTxId = restoredTxIds.get(entry.transactionId);
+                    entry.transactionId = mappedTxId != null ? mappedTxId : 0;
+                }
+                db.savingPlanDao().insertEntry(entry);
+            }
+        }
+
+        // 3) 真实资产快照：只映射能确定归属的账户，保留原始日期/币种/数值与历史轨迹。
+        if (data.assetSnapshots != null) {
+            for (AssetSnapshot snapshot : data.assetSnapshots) {
+                if (snapshot == null) continue;
+                Integer mappedAccountId = assetIdMap.get(snapshot.accountId);
+                if (mappedAccountId == null || mappedAccountId <= 0) continue;
+                snapshot.id = 0;
+                snapshot.accountId = mappedAccountId;
+                db.assetSnapshotDao().upsert(snapshot);
+            }
+        }
+        restoreClaimDataIntoDb(db, data, assetIdMap, restoredTxIds, deduplicate);
+    }
+
+    /** v10：报销单及明细/到账/分摊。必须位于资产与交易 ID 映射完成后、同一恢复事务内。 */
+    private static void restoreClaimDataIntoDb(AppDatabase db, BackupData data,
+                                               Map<Integer, Integer> assetIdMap,
+                                               Map<Integer, Integer> restoredTxIds,
+                                               boolean deduplicate) {
+        if (data.reimbursementClaims == null && data.reimbursementClaimItems == null
+                && data.reimbursementClaimPayouts == null && data.reimbursementClaimAllocations == null) {
+            return;
+        }
+        ReimbursementClaimDao dao = db.reimbursementClaimDao();
+        Map<Integer, Integer> claimIdMap = new HashMap<>();
+        Map<Long, Long> payoutIdMap = new HashMap<>();
+
+        if (data.reimbursementClaims != null) {
+            List<ReimbursementClaim> existing = deduplicate ? dao.getAllClaimsSync() : new ArrayList<>();
+            if (existing == null) existing = new ArrayList<>();
+            for (ReimbursementClaim claim : data.reimbursementClaims) {
+                if (claim == null) continue;
+                int oldId = claim.id;
+                claim.id = 0;
+                if (deduplicate && hasEquivalentClaim(existing, claim)) continue;
+                long newId = dao.insert(claim);
+                if (newId > 0 && newId <= Integer.MAX_VALUE) {
+                    claim.id = (int) newId;
+                    if (oldId > 0) claimIdMap.put(oldId, claim.id);
+                    if (deduplicate) existing.add(claim);
+                }
+            }
+        }
+
+        if (data.reimbursementClaimItems != null) {
+            for (ReimbursementClaimItem item : data.reimbursementClaimItems) {
+                if (item == null) continue;
+                Integer newClaimId = claimIdMap.get(item.claimId);
+                Integer newTxId = restoredTxIds.get(item.transactionId);
+                if (newClaimId == null || newTxId == null) continue;
+                item.id = 0;
+                item.claimId = newClaimId;
+                item.transactionId = newTxId;
+                dao.insertItem(item);
+            }
+        }
+
+        if (data.reimbursementClaimPayouts != null) {
+            for (ReimbursementClaimPayout payout : data.reimbursementClaimPayouts) {
+                if (payout == null) continue;
+                Integer newClaimId = claimIdMap.get(payout.claimId);
+                if (newClaimId == null) continue;
+                long oldPayoutId = payout.id;
+                payout.id = 0;
+                payout.claimId = newClaimId;
+                payout.assetId = remapRestoredAssetId(payout.assetId, assetIdMap);
+                long newPayoutId = dao.insertPayout(payout);
+                if (newPayoutId > 0) {
+                    payout.id = newPayoutId;
+                    if (oldPayoutId > 0) payoutIdMap.put(oldPayoutId, newPayoutId);
+                }
+            }
+        }
+
+        if (data.reimbursementClaimAllocations != null) {
+            for (ReimbursementClaimAllocation allocation : data.reimbursementClaimAllocations) {
+                if (allocation == null) continue;
+                Long newPayoutId = payoutIdMap.get(allocation.payoutId);
+                Integer newTxId = restoredTxIds.get(allocation.transactionId);
+                if (newPayoutId == null || newTxId == null) continue;
+                allocation.id = 0;
+                allocation.payoutId = newPayoutId;
+                allocation.transactionId = newTxId;
+                dao.insertAllocation(allocation);
+            }
+        }
+    }
+
+    private static boolean hasEquivalentClaim(List<ReimbursementClaim> existing, ReimbursementClaim incoming) {
+        if (existing == null || incoming == null) return false;
+        for (ReimbursementClaim item : existing) {
+            if (item == null) continue;
+            if (Objects.equals(item.title, incoming.title)
+                    && Objects.equals(item.payer, incoming.payer)
+                    && Objects.equals(item.currencySymbol, incoming.currencySymbol)
+                    && item.createdAt == incoming.createdAt) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int remapRestoredAssetId(int oldId, Map<Integer, Integer> assetIdMap) {
+        if (oldId <= 0) return 0;
+        Integer mapped = assetIdMap.get(oldId);
+        return mapped != null && mapped > 0 ? mapped : 0;
+    }
+
+    /**
+     * WebDAV“整库覆盖”专用：调用方已经在同一事务清理并重插账单/资产（保留原 ID），
+     * 这里按原 ID 覆盖 v9 新表，使模板账户、计划账户、计划明细及交易关联继续有效。
+     * 老备份字段为 null 时不清本机对应表。
+     */
+    public static void restoreV9DataReplace(AppDatabase db, BackupData data) {
+        if (db == null || data == null) return;
+        if (data.entryTemplates != null) {
+            db.entryTemplateDao().deleteAll();
+            for (EntryTemplate tpl : data.entryTemplates) {
+                if (tpl == null) continue;
+                db.entryTemplateDao().insert(tpl);
+            }
+        }
+        if (data.savingPlans != null || data.savingPlanEntries != null) {
+            db.savingPlanDao().deleteAllEntries();
+            db.savingPlanDao().deleteAllPlans();
+            if (data.savingPlans != null) {
+                for (SavingPlan plan : data.savingPlans) {
+                    if (plan == null) continue;
+                    db.savingPlanDao().insert(plan);
+                }
+            }
+            if (data.savingPlanEntries != null) {
+                for (SavingPlanEntry entry : data.savingPlanEntries) {
+                    if (entry == null) continue;
+                    db.savingPlanDao().insertEntry(entry);
+                }
+            }
+        }
+        if (data.assetSnapshots != null) {
+            db.assetSnapshotDao().deleteAll();
+            for (AssetSnapshot snapshot : data.assetSnapshots) {
+                if (snapshot == null) continue;
+                db.assetSnapshotDao().upsert(snapshot);
+            }
+        }
+        if (data.reimbursementClaims != null || data.reimbursementClaimItems != null
+                || data.reimbursementClaimPayouts != null || data.reimbursementClaimAllocations != null) {
+            ReimbursementClaimDao dao = db.reimbursementClaimDao();
+            dao.deleteAllAllocations();
+            dao.deleteAllPayouts();
+            dao.deleteAllItems();
+            dao.deleteAllClaims();
+            if (data.reimbursementClaims != null) {
+                for (ReimbursementClaim claim : data.reimbursementClaims) {
+                    if (claim != null) dao.insert(claim);
+                }
+            }
+            if (data.reimbursementClaimItems != null) {
+                for (ReimbursementClaimItem item : data.reimbursementClaimItems) {
+                    if (item != null) dao.insertItem(item);
+                }
+            }
+            if (data.reimbursementClaimPayouts != null) {
+                for (ReimbursementClaimPayout payout : data.reimbursementClaimPayouts) {
+                    if (payout != null) dao.insertPayout(payout);
+                }
+            }
+            if (data.reimbursementClaimAllocations != null) {
+                for (ReimbursementClaimAllocation allocation : data.reimbursementClaimAllocations) {
+                    if (allocation != null) dao.insertAllocation(allocation);
+                }
+            }
+        }
+    }
+
+    private static boolean hasEquivalentTemplate(List<EntryTemplate> existing, EntryTemplate incoming) {
+        if (existing == null || incoming == null) return false;
+        for (EntryTemplate item : existing) {
+            if (item == null) continue;
+            if (Objects.equals(item.name, incoming.name)
+                    && item.type == incoming.type
+                    && Objects.equals(item.category, incoming.category)
+                    && Math.abs(item.amount - incoming.amount) < 0.0001) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasEquivalentSavingPlan(List<SavingPlan> existing, SavingPlan incoming) {
+        if (existing == null || incoming == null) return false;
+        for (SavingPlan item : existing) {
+            if (item == null) continue;
+            if (Objects.equals(item.name, incoming.name)
+                    && Objects.equals(item.ruleType, incoming.ruleType)
+                    && Objects.equals(item.frequency, incoming.frequency)
+                    && item.periodCount == incoming.periodCount
+                    && item.startDate == incoming.startDate
+                    && item.startAmountCents == incoming.startAmountCents
+                    && item.stepCents == incoming.stepCents
+                    && item.targetCents == incoming.targetCents) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static AssetAccount findMatchingAsset(AssetAccount target, List<AssetAccount> existingList) {

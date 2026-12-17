@@ -12,7 +12,11 @@ import java.util.concurrent.Executors;
 
 @Database(entities = {Transaction.class, AssetAccount.class, Goal.class, RecurringRule.class,
         CategoryVector.class, CategoryAnchor.class, LedgerEntity.class,
-        LedgerMemberEntity.class, SplitExpenseEntity.class, PendingOpEntity.class, BigItem.class}, version = 38, exportSchema = true)
+        LedgerMemberEntity.class, SplitExpenseEntity.class, PendingOpEntity.class, BigItem.class,
+        EntryTemplate.class, AssetSnapshot.class, SavingPlan.class, SavingPlanEntry.class,
+        ReimbursementClaim.class, ReimbursementClaimItem.class, ReimbursementClaimPayout.class,
+        ReimbursementClaimAllocation.class, ImportBatch.class, ImportBatchItem.class},
+        version = 42, exportSchema = true)
 public abstract class AppDatabase extends RoomDatabase {
 
     public abstract TransactionDao transactionDao();
@@ -36,6 +40,21 @@ public abstract class AppDatabase extends RoomDatabase {
 
     /** 我的大件：耐用消费品日均成本与摊销跟踪 */
     public abstract BigItemDao bigItemDao();
+
+    /** 手动记账模板：只提供预设，不自动入账 */
+    public abstract EntryTemplateDao entryTemplateDao();
+
+    /** 资产每日快照：真实记录优先，不用今日余额伪造历史 */
+    public abstract AssetSnapshotDao assetSnapshotDao();
+
+    /** 结构化存钱计划与已确认的存取记录 */
+    public abstract SavingPlanDao savingPlanDao();
+
+    /** 报销单：多张账单分组、整单核销与撤销审计 */
+    public abstract ReimbursementClaimDao reimbursementClaimDao();
+
+    /** 导入批次：预演确认后的写入记录与按批次撤销 */
+    public abstract ImportBatchDao importBatchDao();
 
     private static volatile AppDatabase INSTANCE;
     private static final int NUMBER_OF_THREADS = 4;
@@ -463,6 +482,113 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    // 38 -> 39：记账模板、资产快照、存钱计划。全部是新增表，不修改旧账单与资产数据。
+    static final Migration MIGRATION_38_39 = new Migration(38, 39) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `entry_templates` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT, `type` INTEGER NOT NULL, " +
+                    "`amount` REAL NOT NULL, `category` TEXT, `subCategory` TEXT, `assetId` INTEGER NOT NULL, " +
+                    "`currencySymbol` TEXT, `tags` TEXT, `note` TEXT, `remark` TEXT, " +
+                    "`excludeFromBudget` INTEGER NOT NULL, `usageCount` INTEGER NOT NULL, " +
+                    "`lastUsedAt` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`updatedAt` INTEGER NOT NULL, `archived` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_templates_lastUsedAt` ON `entry_templates` (`lastUsedAt`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_templates_archived` ON `entry_templates` (`archived`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `asset_snapshots` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `accountId` INTEGER NOT NULL, " +
+                    "`accountName` TEXT, `accountType` INTEGER NOT NULL, `snapshotDay` TEXT, " +
+                    "`currencySymbol` TEXT, `balance` REAL NOT NULL, `netContribution` REAL NOT NULL, " +
+                    "`included` INTEGER NOT NULL, `active` INTEGER NOT NULL, `capturedAt` INTEGER NOT NULL, `source` TEXT)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_asset_snapshots_accountId_snapshotDay` ON `asset_snapshots` (`accountId`, `snapshotDay`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_snapshots_snapshotDay` ON `asset_snapshots` (`snapshotDay`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_snapshots_currencySymbol` ON `asset_snapshots` (`currencySymbol`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `saving_plans` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT, `ruleType` TEXT, " +
+                    "`preset` TEXT, `frequency` TEXT, `periodCount` INTEGER NOT NULL, " +
+                    "`startAmountCents` INTEGER NOT NULL, `stepCents` INTEGER NOT NULL, `targetCents` INTEGER NOT NULL, " +
+                    "`currencySymbol` TEXT, `startDate` INTEGER NOT NULL, `sourceAssetId` INTEGER NOT NULL, " +
+                    "`targetAssetId` INTEGER NOT NULL, `note` TEXT, `status` INTEGER NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_plans_status` ON `saving_plans` (`status`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_plans_createdAt` ON `saving_plans` (`createdAt`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `saving_plan_entries` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `planId` INTEGER NOT NULL, " +
+                    "`periodIndex` INTEGER NOT NULL, `dueDate` INTEGER NOT NULL, `amountCents` INTEGER NOT NULL, " +
+                    "`direction` INTEGER NOT NULL, `occurredAt` INTEGER NOT NULL, `transactionId` INTEGER NOT NULL, " +
+                    "`note` TEXT, `createdAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_plan_entries_planId` ON `saving_plan_entries` (`planId`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_plan_entries_occurredAt` ON `saving_plan_entries` (`occurredAt`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_saving_plan_entries_transactionId` ON `saving_plan_entries` (`transactionId`)");
+        }
+    };
+
+    // 39 -> 40：报销单分组、关联明细、整单到账与分摊记录。只新增表，不改旧报销字段。
+    static final Migration MIGRATION_39_40 = new Migration(39, 40) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `reimbursement_claims` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT, `payer` TEXT, " +
+                    "`currencySymbol` TEXT, `note` TEXT, `submittedAt` INTEGER NOT NULL, `settledAt` INTEGER NOT NULL, " +
+                    "`archived` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claims_archived` ON `reimbursement_claims` (`archived`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claims_createdAt` ON `reimbursement_claims` (`createdAt`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `reimbursement_claim_items` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `claimId` INTEGER NOT NULL, " +
+                    "`transactionId` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claim_items_claimId` ON `reimbursement_claim_items` (`claimId`)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_reimbursement_claim_items_transactionId` ON `reimbursement_claim_items` (`transactionId`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `reimbursement_claim_payouts` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `claimId` INTEGER NOT NULL, " +
+                    "`amountCents` INTEGER NOT NULL, `assetId` INTEGER NOT NULL, `receivedAt` INTEGER NOT NULL, " +
+                    "`note` TEXT, `createdAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claim_payouts_claimId` ON `reimbursement_claim_payouts` (`claimId`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claim_payouts_receivedAt` ON `reimbursement_claim_payouts` (`receivedAt`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `reimbursement_claim_allocations` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `payoutId` INTEGER NOT NULL, " +
+                    "`transactionId` INTEGER NOT NULL, `amountCents` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claim_allocations_payoutId` ON `reimbursement_claim_allocations` (`payoutId`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_reimbursement_claim_allocations_transactionId` ON `reimbursement_claim_allocations` (`transactionId`)");
+        }
+    };
+
+    // 40 -> 41：导入批次与批次内账单指纹。只新增表，不改旧账单与资产。
+    static final Migration MIGRATION_40_41 = new Migration(40, 41) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `import_batches` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceName` TEXT NOT NULL, " +
+                    "`fileName` TEXT NOT NULL, `fileHash` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                    "`totalRows` INTEGER NOT NULL, `insertedCount` INTEGER NOT NULL, `skippedCount` INTEGER NOT NULL, " +
+                    "`undoneCount` INTEGER NOT NULL, `status` INTEGER NOT NULL, `undoneAt` INTEGER NOT NULL, " +
+                    "`summary` TEXT NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_import_batches_createdAt` ON `import_batches` (`createdAt`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_import_batches_status` ON `import_batches` (`status`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `import_batch_items` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `batchId` INTEGER NOT NULL, " +
+                    "`transactionId` INTEGER NOT NULL, `rowFingerprint` TEXT NOT NULL, " +
+                    "`state` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_import_batch_items_batchId` ON `import_batch_items` (`batchId`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_import_batch_items_state` ON `import_batch_items` (`state`)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_import_batch_items_transactionId` ON `import_batch_items` (`transactionId`)");
+        }
+    };
+
+    // 41 -> 42：独立“不计入收支统计”标记，不回填旧数据，不改预算字段。
+    static final Migration MIGRATION_41_42 = new Migration(41, 42) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE `transactions` ADD COLUMN `excludeFromStats` INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
     private static void ensureDefaultLedgerRow(@NonNull SupportSQLiteDatabase db) {
         try (android.database.Cursor c = db.query("SELECT COUNT(*) FROM `ledgers`")) {
             if (c.moveToFirst() && c.getInt(0) == 0) {
@@ -515,7 +641,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
                                     MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26,
                                     MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29,
-                                    MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38
+                                    MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42
                             )
                             .fallbackToDestructiveMigration()
                             .build();

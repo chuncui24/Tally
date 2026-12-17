@@ -275,7 +275,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "项目简介",
                     body = """
-                        **柏芸记账** 是一款坚持 **「本地优先（Local-First）」** 的 Android 原生记账应用。
+                        **布卡记账** 是一款坚持 **「本地优先（Local-First）」** 的 Android 原生记账应用。
 
                         - **核心能力**：多账本管理、AA 多人端到端加密记账、无障碍与本地向量模型自动记账、多模态 AI 智能记账、三态手势日历、日/夜双壁纸实时毛玻璃主题、预算与储蓄目标、周期记账与自动续费提醒、照片本地备份、WebDAV 自动云备份、多币种及资产负债管理。
                         - **数据主权**：所有个人账单默认存储在本地，无需注册账号即可完全离线使用；`WebDAV 云备份`、`AI 记账` 及 `AA 多人同步` 均由用户自主配置并按需开启。
@@ -323,7 +323,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         - **预算与周期**：「预算管理」关闭，「周期记账」与「自动续费」默认关闭
                         - **记账界面与显示**：「结余」默认显示；「隐藏加班」关闭；「账单备注单行显示」关闭
                         - **货币单位设置**：「开启货币单位」关闭，默认 `"￥"`
-                        - **照片备注设置**：「开启照片备份」关闭。纯本地存储（复制一份至指定路径），推荐新建以 `"."` 开头（如 `.柏芸记账`）的空白文件夹作为存储路径
+                        - **照片备注设置**：「开启照片备份」关闭。纯本地存储（复制一份至指定路径），推荐新建以 `"."` 开头（如 `.布卡记账`）的空白文件夹作为存储路径
                         - **WebDAV 云备份**：「自动同步」关闭。需配置服务器地址、用户名和密码（坚果云需使用应用密码）；开启后每次记账、修改资产或分类都会自动备份
                         - **AI 记账配置**：「启用 AI 记账」关闭。需配置兼容 OpenAI 的 API 服务（如通义千问、DeepSeek 等），支持文本、截图、语音识别与分类关键字规则
                         - **主题与交互**：深浅色默认「跟随系统」，支持 Monet 动态取色与日/夜双壁纸实时毛玻璃；「振动」默认开启；「极简模式」「生物识别锁」「演示数据」默认关闭
@@ -354,7 +354,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "自动记账与快捷记账配置",
                     body = """
-                        - **无障碍保活**：可使用「无障碍管理器」或「Shizuku」锁定 **柏芸记账** 的无障碍权限（辅助软件可在下方 123 网盘链接中获取；部分系统如 ColorOS 16 可能与第三方无障碍保活工具存在兼容性差异）。
+                        - **无障碍保活**：可使用「无障碍管理器」或「Shizuku」锁定 **布卡记账** 的无障碍权限（辅助软件可在下方 123 网盘链接中获取；部分系统如 ColorOS 16 可能与第三方无障碍保活工具存在兼容性差异）。
                         - **本地智能分类**：内置离线中文文本向量模型（`BAAI/bge-small-zh-v1.5` + `ONNX Runtime`）与本地规则引擎，无需联网即可自动匹配账单分类。
                         - **多入口快捷记账**：除自动弹窗外，还支持系统控制中心 **「快捷磁贴」** 记账、澎湃小爱/支付界面半静默接管，以及系统分享面板将账单截图直接发送至 **「AI 记账助手」**。
                     """.trimIndent()
@@ -365,7 +365,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "无障碍原理",
                     body = """
-                        **柏芸记账** 的自动记账功能依赖于无障碍权限，适用于「记账助手设置」与「自动记账设置」：
+                        **布卡记账** 的自动记账功能依赖于无障碍权限，适用于「记账助手设置」与「自动记账设置」：
 
                         - **触发机制**：只要在指定的应用内的屏幕出现了设定的关键字，就会触发自动记账（弹出悬浮窗、自动输入对应的金额）。例如，在「微信」设定关键字 `"微信"`，打开对应界面时即可触发。
                         - **注意事项**：无障碍主要读取界面文本节点，不直接识别纯图片内容（图片账单可使用 AI 截图识别或系统分享识账）。
@@ -412,7 +412,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         3. 点击 **「测试连接」** 验证配置，保存并开启 **「启用 AI 记账」**
 
                         ### 使用说明与推荐服务商
-                        - **对话记账与系统分享**：可在 AI 记账助手中输入文字、上传截图或语音；也可在账单截图页通过系统 **「分享」** 直接发送至柏芸记账。
+                        - **对话记账与系统分享**：可在 AI 记账助手中输入文字、上传截图或语音；也可在账单截图页通过系统 **「分享」** 直接发送至布卡记账。
                         - **AA 账本按日批量导入**：在 AA 账本内可使用 AI 识别多笔聊天或消费记录，按日期自动归组并附带总金额备注一键批量入账。
                         - **规则与推荐平台**：可在「AI 分类关键字规则」与「系统提示词编辑器」中微调；推荐 **通义千问**、**DeepSeek** 及 **Longcat / Kimi / 豆包 / 智谱** 等兼容 OpenAI 接口的服务商。
                     """.trimIndent()
@@ -440,7 +440,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "隐私安全承诺",
                     body = """
-                        由于自动记账与云端同步涉及敏感权限与财务数据，**柏芸记账** 承诺：
+                        由于自动记账与云端同步涉及敏感权限与财务数据，**布卡记账** 承诺：
 
                         - **完全离线可用**：核心功能不依赖网络，无任何广告或统计追踪 SDK。
                         - **主动授权与按需联网**：联网仅在您主动启用 WebDAV 云备份、AI 记账或 AA 多人同步时触发。
@@ -448,19 +448,18 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         - **端到端加密**：AA 多人同步采用 `AES-256-GCM` 加密，密钥仅随邀请链接 `#k=` 锚点传递，同步服务器仅存密文。
                         - **开源透明**：客户端与 AA 同步服务端模板代码开源可查。
 
-                        关注酷安 **「柏芸记账」** 项目，不定时发布版本更新。
+                        关注 GitHub 开源仓库，不定时发布版本更新。
                     """.trimIndent()
                 )
             }
 
             item {
                 MiuixArticleCard(
-                    title = "联系我",
+                    title = "问题反馈",
                     body = """
-                        如有问题反馈或功能建议，欢迎随时联系作者：
+                        如有问题反馈或功能建议，欢迎到 GitHub 仓库提交 Issue：
 
-                        - **酷安**：`@柏芸`
-                        - **B站**：`@路过的柏芸`
+                        - **GitHub**：https://github.com/mikabuka114514/Booka
                     """.trimIndent()
                 )
             }
@@ -470,12 +469,12 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     SuperArrow(
                         title = "GitHub 项目地址",
-                        summary = "https://github.com/cypressincloud/Tally",
+                        summary = "https://github.com/mikabuka114514/Booka",
                         onClick = {
                             copyToClipboard(
                                 context,
                                 "GitHub",
-                                "https://github.com/cypressincloud/Tally",
+                                "https://github.com/mikabuka114514/Booka",
                                 "GitHub 链接已复制到剪贴板"
                             )
                         }
@@ -529,7 +528,7 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                         Text(
-                            text = "柏芸记账 个人信息保护政策",
+                            text = "布卡记账 个人信息保护政策",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.primary
@@ -548,8 +547,8 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
             item {
                 MiuixArticleCard(
                     title = "前言",
-                    body = "柏芸记账（以下简称\"本应用\"或\"我们\"）深知个人信息对您的重要性，我们将按照法律法规要求，采取相应的安全保护措施，尽力保护您的个人信息安全可控。\n\n" +
-                        "本政策适用于 柏芸记账 应用的所有版本和功能。请您在使用本应用前，仔细阅读并充分理解本政策。如果您不同意本政策的内容，将可能导致本应用无法正常运行，或者无法达到我们拟达到的服务效果，您应立即停止访问/使用本应用。\n\n" +
+                    body = "布卡记账（以下简称\"本应用\"或\"我们\"）深知个人信息对您的重要性，我们将按照法律法规要求，采取相应的安全保护措施，尽力保护您的个人信息安全可控。\n\n" +
+                        "本政策适用于 布卡记账 应用的所有版本和功能。请您在使用本应用前，仔细阅读并充分理解本政策。如果您不同意本政策的内容，将可能导致本应用无法正常运行，或者无法达到我们拟达到的服务效果，您应立即停止访问/使用本应用。\n\n" +
                         "您使用或继续使用本应用，即意味着您同意我们按照本政策处理您的相关信息。"
                 )
             }
@@ -640,9 +639,7 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "七、如何联系我们",
                     body = "如果您对本隐私政策有任何疑问、意见或建议，可以通过以下方式联系我们：\n\n" +
-                        "• 酷安：@柏芸\n" +
-                        "• B站：@路过的柏芸\n" +
-                        "• GitHub：https://github.com/cypressincloud/Tally\n\n" +
+                        "• GitHub：https://github.com/mikabuka114514/Booka\n\n" +
                         "我们将在收到您的反馈后尽快（一般在15个工作日内）予以回复。"
                 )
             }
@@ -666,7 +663,7 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 ) {
                     val bareShadow = miuixBareWallpaperShadow()
                     Text(
-                        text = "感谢您信任并使用 柏芸记账！",
+                        text = "感谢您信任并使用 布卡记账！",
                         style = androidx.compose.ui.text.TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -733,6 +730,10 @@ fun MiuixOpenSourceLicenseScreen(onBack: () -> Unit) {
             MiuixLicenseItem("ONNX Runtime", "MIT", "本地离线文本向量推理引擎", "https://github.com/microsoft/onnxruntime"),
             MiuixLicenseItem("BAAI/bge-small-zh-v1.5", "MIT", "本地离线中文文本向量嵌入模型（无障碍智能分类）", "https://huggingface.co/BAAI/bge-small-zh-v1.5"),
             MiuixLicenseItem("ML Kit Text Recognition", "Apache 2.0", "本地中文 OCR 文字识别支持", "https://developers.google.com/ml-kit/vision/text-recognition"),
+            MiuixLicenseItem("PaddleOCR", "Apache 2.0", "PP-OCRv6 Tiny 离线文字检测与识别引擎（据开源 Android 部署实现移植）", "https://github.com/PaddlePaddle/PaddleOCR"),
+            MiuixLicenseItem("Hyper-pick-up-code", "AGPL 3.0", "截图方案、QNN 骁龙 NPU 能力探测与无障碍快捷触发实现参考", "https://github.com/badnng/Hyper-pick-up-code"),
+            MiuixLicenseItem("OpenCV (Android slim)", "Apache 2.0", "PaddleOCR 图像透视裁剪与离线文字识别预处理", "https://github.com/opencv/opencv"),
+            MiuixLicenseItem("ONNX Runtime QNN", "MIT", "骁龙 Hexagon HTP（QNN）与 CPU 双后端离线推理运行时", "https://github.com/microsoft/onnxruntime"),
             MiuixLicenseItem("Xposed Framework API", "Apache 2.0", "澎湃 OS 小爱自动记账接管与 AI 记账劫持模块编译期接口", "https://github.com/rovo89/XposedBridge"),
             MiuixLicenseItem("Cloudflare Workers & Wrangler", "Apache 2.0", "AA 多人同步边缘计算服务端模板与 SQLite Durable Objects 运行时支持", "https://github.com/cloudflare/workers-sdk")
         )
@@ -914,7 +915,7 @@ fun MiuixAiGuideScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "1. 进入千问开放平台「API Keys」页面\n2. 点击「创建 API Key」按钮\n3. 输入密钥名称（如 柏芸记账）\n4. 点击创建并复制生成的 Key（请妥善保存）",
+                            text = "1. 进入千问开放平台「API Keys」页面\n2. 点击「创建 API Key」按钮\n3. 输入密钥名称（如 布卡记账）\n4. 点击创建并复制生成的 Key（请妥善保存）",
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
                             color = MiuixTheme.colorScheme.onSurface
@@ -1025,7 +1026,7 @@ private fun saveDrawableToGallery(context: Context, drawableRes: Int, fileNamePr
         put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
         put(MediaStore.Images.Media.MIME_TYPE, "image/png")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/柏芸记账")
+            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/布卡记账")
         }
     }
     val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -1076,7 +1077,7 @@ fun MiuixDonateScreen(onBack: () -> Unit) {
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "如果 柏芸记账 帮到了你，欢迎随心支持开源开发",
+                            text = "如果 布卡记账 帮到了你，欢迎随心支持开源开发",
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             textAlign = TextAlign.Center
@@ -1146,12 +1147,12 @@ fun MiuixDonateScreen(onBack: () -> Unit) {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     SuperArrow(
                         title = "GitHub 项目地址",
-                        summary = "https://github.com/cypressincloud/Tally（点击复制）",
+                        summary = "https://github.com/mikabuka114514/Booka（点击复制）",
                         onClick = {
                             copyToClipboard(
                                 context,
                                 "GitHub",
-                                "https://github.com/cypressincloud/Tally",
+                                "https://github.com/mikabuka114514/Booka",
                                 "链接已复制到剪贴板"
                             )
                         }

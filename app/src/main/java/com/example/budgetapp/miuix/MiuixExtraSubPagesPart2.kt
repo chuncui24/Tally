@@ -1,6 +1,7 @@
 package com.example.budgetapp.miuix
 
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -556,6 +557,34 @@ fun MiuixBudgetHistoryScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            item {
+                MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "预算对比与年度视图",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "一页看清本月预算、实际支出与上月的对比；按年查看 12 个月，并可显式沿用上月预算或设为默认月预算。",
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                        MiuixGlassTextButton(
+                            text = "打开预算对比与年度",
+                            onClick = { MiuixBudgetOverviewActivity.start(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            primary = true
+                        )
+                    }
+                }
+            }
+
             if (timeline.isEmpty()) {
                 item {
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
@@ -715,7 +744,7 @@ fun MiuixAuthScreen(
                     }
 
                     Text(
-                        text = "解锁 柏芸记账",
+                        text = "解锁 布卡记账",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurface

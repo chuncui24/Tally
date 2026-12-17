@@ -1,7 +1,9 @@
 package com.example.budgetapp;
 
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.database.AssetSnapshot;
 import com.example.budgetapp.database.BigItem;
+import com.example.budgetapp.database.EntryTemplate;
 import com.example.budgetapp.database.Goal;
 import com.example.budgetapp.database.LedgerEntity;
 import com.example.budgetapp.database.LedgerMemberEntity;
@@ -9,13 +11,19 @@ import com.example.budgetapp.database.SplitExpenseEntity;
 import com.example.budgetapp.database.Transaction;
 import com.example.budgetapp.database.RenewalItem;
 import com.example.budgetapp.database.RecurringRule;
+import com.example.budgetapp.database.ReimbursementClaim;
+import com.example.budgetapp.database.ReimbursementClaimAllocation;
+import com.example.budgetapp.database.ReimbursementClaimItem;
+import com.example.budgetapp.database.ReimbursementClaimPayout;
+import com.example.budgetapp.database.SavingPlan;
+import com.example.budgetapp.database.SavingPlanEntry;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 public class BackupData {
-    public int version = 8; // 升级版本号以支持多账本与 AA 记账
+    public int version = 10; // v10：报销单分组/到账/分摊；老备份缺省字段为 null
     public long createTime;
 
     public List<LedgerEntity> ledgers; // 【新增】多账本列表（老版本备份为 null）
@@ -28,6 +36,14 @@ public class BackupData {
     public List<Goal> goals;
     public List<BigItem> bigItems; // 【新增】我的大件列表
     public List<RecurringRule> recurringRules; // 【新增】周期记账规则
+    public List<EntryTemplate> entryTemplates;
+    public List<SavingPlan> savingPlans;
+    public List<SavingPlanEntry> savingPlanEntries;
+    public List<AssetSnapshot> assetSnapshots;
+    public List<ReimbursementClaim> reimbursementClaims;
+    public List<ReimbursementClaimItem> reimbursementClaimItems;
+    public List<ReimbursementClaimPayout> reimbursementClaimPayouts;
+    public List<ReimbursementClaimAllocation> reimbursementClaimAllocations;
 
     public AssistantConfigData assistantConfig;
     public List<String> autoAssetRules;

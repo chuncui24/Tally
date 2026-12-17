@@ -83,7 +83,7 @@ public class AboutActivity extends AppCompatActivity {
             startActivity(new Intent(this, AiGuideActivity.class)));
         findViewById(R.id.btn_github_repo).setOnClickListener(v -> {
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/cypressincloud/Tally")));
+                startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/mikabuka114514/Booka")));
             } catch (Exception e) {
                 android.widget.Toast.makeText(this, "无法打开浏览器", android.widget.Toast.LENGTH_SHORT).show();
             }

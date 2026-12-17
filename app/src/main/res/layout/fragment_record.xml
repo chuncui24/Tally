@@ -27,6 +27,18 @@
             android:padding="12dp"/>
 
         <ImageButton
+            android:id="@+id/btn_record_templates"
+            android:layout_width="48dp"
+            android:layout_height="match_parent"
+            android:layout_toStartOf="@id/btn_settings_menu"
+            android:background="@null"
+            android:src="@drawable/ic_qs_record"
+            app:tint="@color/black"
+            android:contentDescription="记账模板"
+            android:scaleType="centerInside"
+            android:padding="13dp"/>
+
+        <ImageButton
             android:id="@+id/btn_prev_month"
             android:layout_width="48dp"
             android:layout_height="match_parent"

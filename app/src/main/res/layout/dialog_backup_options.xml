@@ -231,6 +231,23 @@
                 android:background="?android:attr/listDivider"/>
 
             <TextView
+                android:id="@+id/tv_import_generic_csv"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="从其他表格导入数据 (CSV，自动识别列)"
+                android:textSize="16sp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:padding="16dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:gravity="center_vertical"/>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="?android:attr/listDivider"/>
+
+            <TextView
                 android:id="@+id/tv_import_feiya"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -304,6 +321,23 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="从支付宝导入数据 (CSV)"
+                android:textSize="16sp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:padding="16dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:drawablePadding="12dp"
+                android:gravity="center_vertical"/>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="?android:attr/listDivider"/>
+
+            <TextView
+                android:id="@+id/tv_import_batches"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="导入批次管理 (查看与撤销)"
                 android:textSize="16sp"
                 android:textColor="?android:attr/textColorPrimary"
                 android:padding="16dp"

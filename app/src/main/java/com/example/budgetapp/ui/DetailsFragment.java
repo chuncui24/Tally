@@ -280,6 +280,11 @@ public class DetailsFragment extends Fragment {
                     LocalDate date = java.time.Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate();
                     showAddOrEditDialog(t, date);
                 },
+                t -> {
+                    // 两种主题共用明细 Adapter：长按任意已生效账单进入批量管理并预选该笔。
+                    com.example.budgetapp.util.HapticUtils.longPress(vpDetailsPages);
+                    com.example.budgetapp.miuix.MiuixBatchEditActivity.startWithSelection(requireContext(), t.id);
+                },
                 (pos, list) -> {
                     if (isAdded() && vpDetailsPages != null && vpDetailsPages.getCurrentItem() == pos) {
                         updateStatisticsSummary(list);
@@ -944,6 +949,7 @@ public class DetailsFragment extends Fragment {
         double totalIncome = 0;
 
         for (Transaction t : transactions) {
+            if (t.excludeFromStats) continue;
             // 排除转账类型（type=2）
             if (t.type == 2 || "资产互转".equals(t.category)) {
                 continue;
@@ -1483,6 +1489,7 @@ public class DetailsFragment extends Fragment {
                     updateT.subCategory = selectedSubCategory[0];
                     updateT.photoPath = currentPhotoPath[0];
                     updateT.excludeFromBudget = isExcludedFromBudget[0];
+                    updateT.excludeFromStats = existingTransaction.excludeFromStats;
 
                     viewModel.updateTransactionWithAssetSync(existingTransaction, updateT);
                 } else {
@@ -2283,6 +2290,7 @@ public class DetailsFragment extends Fragment {
 
                 for (Transaction t : dayList) {
                     if ("PREVIEW_BILL".equals(t.remark)) continue;
+                    if (t.excludeFromStats) continue;
 
                     boolean isTransfer = (t.type == 2) || "资产互转".equals(t.category);
                     if (isTransfer) continue;

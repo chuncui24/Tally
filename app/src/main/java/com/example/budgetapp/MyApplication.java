@@ -84,6 +84,7 @@ public class MyApplication extends Application {
                     com.example.budgetapp.miuix.MiuixViewStyler.applyToActivity(activity);
                 } catch (Throwable ignored) {
                 }
+                com.example.budgetapp.keepalive.KeepAliveController.onActivityStarted(MyApplication.this, activity);
             }
 
             @Override
@@ -106,7 +107,9 @@ public class MyApplication extends Application {
             @Override
             public void onActivityPaused(Activity activity) {}
             @Override
-            public void onActivityStopped(Activity activity) {}
+            public void onActivityStopped(Activity activity) {
+                com.example.budgetapp.keepalive.KeepAliveController.onActivityStopped(MyApplication.this, activity);
+            }
             @Override
             public void onActivitySaveInstanceState(Activity activity, Bundle outState) {}
             @Override
@@ -131,7 +134,7 @@ public class MyApplication extends Application {
         });
 
         // 【周期记账】初始化WorkManager定时任务
-         scheduleRecurringTransactionWorker();
+        scheduleRecurringTransactionWorker();
     }
 
     /**

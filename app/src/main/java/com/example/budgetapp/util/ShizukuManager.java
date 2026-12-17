@@ -2,10 +2,13 @@ package com.example.budgetapp.util;
 
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.content.pm.PackageManager;
 import android.view.accessibility.AccessibilityManager;
 
 import java.io.BufferedReader;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -56,6 +59,13 @@ public class ShizukuManager {
         }
     }
 
+    /**
+     * Shizuku 服务已运行且本应用已获得授权。
+     */
+    public static boolean isShizukuReady() {
+        return isShizukuAvailable() && hasShizukuPermission();
+    }
+
     public static void requestPermission(int requestCode) {
         if (isShizukuAvailable() && !hasShizukuPermission()) {
             Shizuku.requestPermission(requestCode);
@@ -63,20 +73,15 @@ public class ShizukuManager {
     }
 
     public static String execCommand(String command) {
+        return execCommand(new String[]{"sh", "-c", command});
+    }
+
+    /**
+     * 通过 Shizuku 执行命令并返回 stdout。命令失败时仍尽量返回已读取的输出。
+     */
+    public static String execCommand(String[] command) {
         try {
-            Method newProcessMethod = Shizuku.class.getDeclaredMethod(
-                    "newProcess",
-                    String[].class,
-                    String[].class,
-                    String.class
-            );
-            newProcessMethod.setAccessible(true);
-
-            Process process = (Process) newProcessMethod.invoke(
-                    null,
-                    new Object[]{new String[]{"sh", "-c", command}, null, null}
-            );
-
+            Process process = newProcess(command);
             if (process == null) return null;
 
             StringBuilder output = new StringBuilder();
@@ -92,6 +97,59 @@ public class ShizukuManager {
             e.printStackTrace();
             return null;
         }
+    }
+
+    /**
+     * 执行系统设置类命令，返回退出码是否成功。
+     */
+    public static boolean execCommandOk(String[] command) {
+        try {
+            Process process = newProcess(command);
+            if (process == null) return false;
+            StringBuilder output = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    output.append(line).append("\n");
+                }
+            }
+            return process.waitFor() == 0;
+        } catch (Throwable t) {
+            t.printStackTrace();
+            return false;
+        }
+    }
+
+    /**
+     * 纯 Shizuku 截图：直接调用系统 screencap，不需要 MediaProjection 授权弹窗。
+     * 必须在后台线程调用。
+     */
+    public static Bitmap captureScreenshot() {
+        if (!isShizukuReady()) return null;
+        try {
+            Process process = newProcess(new String[]{"screencap", "-p"});
+            if (process == null) return null;
+            Bitmap bitmap;
+            try (InputStream inputStream = process.getInputStream()) {
+                bitmap = BitmapFactory.decodeStream(inputStream);
+            }
+            process.waitFor();
+            return bitmap;
+        } catch (Throwable t) {
+            t.printStackTrace();
+            return null;
+        }
+    }
+
+    private static Process newProcess(String[] command) throws Exception {
+        Method newProcessMethod = Shizuku.class.getDeclaredMethod(
+                "newProcess",
+                String[].class,
+                String[].class,
+                String.class
+        );
+        newProcessMethod.setAccessible(true);
+        return (Process) newProcessMethod.invoke(null, new Object[]{command, null, null});
     }
 
     public static boolean isAccessibilityRunning(Context context) {

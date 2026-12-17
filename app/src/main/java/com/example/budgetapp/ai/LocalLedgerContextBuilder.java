@@ -180,6 +180,7 @@ public final class LocalLedgerContextBuilder {
 
         for (Transaction t : txs) {
             if (!t.isSettled || t.date < start || t.date > end) continue;
+            if (t.excludeFromStats) continue;
             if (t.type == 2 || "资产互转".equals(t.category)) continue;
             if (t.type == 0) {
                 expense += t.amount;
@@ -335,7 +336,7 @@ public final class LocalLedgerContextBuilder {
     private static void appendMonthlyOverview(StringBuilder sb, List<Transaction> allTxs, ZoneId zone) {
         Map<YearMonth, double[]> map = new HashMap<>(); // [expense, income, count]
         for (Transaction t : allTxs) {
-            if (!t.isSettled || t.type == 2 || "资产互转".equals(t.category)) continue;
+            if (!t.isSettled || t.excludeFromStats || t.type == 2 || "资产互转".equals(t.category)) continue;
             LocalDate d = java.time.Instant.ofEpochMilli(t.date).atZone(zone).toLocalDate();
             YearMonth ym = YearMonth.from(d);
             double[] stat = map.get(ym);

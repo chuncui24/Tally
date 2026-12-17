@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.example.budgetapp.database.AppDatabase;
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.recognition.RecognitionRulePack;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -102,6 +103,7 @@ public class AutoAssetManager {
 
         // 2. 智能模糊匹配：扫描数据库中的所有资产名称 (优先级高于全局默认资产)
         final int[] matchedId = {-1};
+        final String canonicalPaymentText = RecognitionRulePack.canonicalizeBankText(text);
         // 使用 CountDownLatch 进行安全的线程等待，防止主线程直接查库导致报错
         final CountDownLatch latch = new CountDownLatch(1);
 
@@ -129,6 +131,14 @@ public class AutoAssetManager {
                     // 场景B: 资产名(asset.name) 包含 抓取到的付款方式(text)
                     //        比如: text="零钱", asset.name="微信零钱"
                     if (text.contains(asset.name) || asset.name.contains(text)) {
+                        matchedId[0] = asset.id;
+                        break;
+                    }
+                    // 银行全称/简称规范化：如“招行”与资产名“招商银行”、“农行信用卡”与“中国农业银行”。
+                    String canonicalAssetName = RecognitionRulePack.canonicalizeBankText(asset.name);
+                    if (!canonicalPaymentText.isEmpty() && !canonicalAssetName.isEmpty()
+                            && (canonicalPaymentText.contains(canonicalAssetName)
+                            || canonicalAssetName.contains(canonicalPaymentText))) {
                         matchedId[0] = asset.id;
                         break;
                     }

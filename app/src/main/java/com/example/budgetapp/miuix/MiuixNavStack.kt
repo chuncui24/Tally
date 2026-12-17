@@ -336,6 +336,9 @@ internal sealed interface MiuixSettingsRoute {
     data object AiCategoryRule : MiuixSettingsRoute
     data object AiGuide : MiuixSettingsRoute
     data object AutoTrackLog : MiuixSettingsRoute
+    data object ScreenshotSettings : MiuixSettingsRoute
+    data object RecognitionSettings : MiuixSettingsRoute
+    data object KeepAliveSettings : MiuixSettingsRoute
     data object BackupRestore : MiuixSettingsRoute
     data object WebdavSettings : MiuixSettingsRoute
     data object PhotoBackup : MiuixSettingsRoute

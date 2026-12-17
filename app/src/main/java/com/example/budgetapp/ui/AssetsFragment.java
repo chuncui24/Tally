@@ -161,6 +161,13 @@ public class AssetsFragment extends Fragment {
         layoutAssets.setOnClickListener(v -> switchType(0));
         layoutLiability.setOnClickListener(v -> switchType(1));
         layoutLent.setOnClickListener(v -> switchType(2));
+        View btnAssetTrend = view.findViewById(R.id.btn_asset_trend);
+        if (btnAssetTrend != null) {
+            btnAssetTrend.setOnClickListener(v -> {
+                com.example.budgetapp.util.HapticUtils.tap(v);
+                com.example.budgetapp.miuix.MiuixAssetTrendActivity.start(requireContext());
+            });
+        }
         View layoutPendingReimburse = view.findViewById(R.id.layout_pending_reimburse);
         if (layoutPendingReimburse != null) {
             layoutPendingReimburse.setOnClickListener(v -> {
@@ -1776,6 +1783,7 @@ dialog.dismiss();
         boolean isCustomBg = prefs.getInt("theme_mode", -1) == 3;
         updateFragmentTransparency(isCustomBg);
         refreshList();
+        com.example.budgetapp.assets.AssetSnapshotManager.captureIfDue(requireContext().getApplicationContext());
         if (bigItemsTabController != null) {
             bigItemsTabController.notifyVisible();
         }

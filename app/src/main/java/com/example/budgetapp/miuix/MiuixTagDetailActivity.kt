@@ -118,14 +118,15 @@ private fun MiuixTagDetailScreen(
     }
 
     val totalExpense = remember(taggedList) {
-        taggedList.filter { it.type == 0 }.sumOf { it.effectiveAmount }
+        taggedList.filter { !it.excludeFromStats && it.type == 0 }.sumOf { it.effectiveAmount }
     }
     val totalIncome = remember(taggedList) {
-        taggedList.filter { it.type == 1 }.sumOf { it.amount }
+        taggedList.filter { !it.excludeFromStats && it.type == 1 }.sumOf { it.amount }
     }
     val categoryBreakdown = remember(taggedList) {
         val map = LinkedHashMap<String, Double>()
         for (tx in taggedList) {
+            if (tx.excludeFromStats) continue
             if (tx.type == 0) {
                 val eff = tx.effectiveAmount
                 if (eff > 0.004) {

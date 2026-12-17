@@ -120,12 +120,12 @@ object FinancialReportGenerator {
         val curList = db.transactionDao()
             .getFilteredTransactionsByLedgerSync(startMs, endMs, null, null, null, null, null, ledgerId)
             .orEmpty()
-            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" }
+            .filter { it.isSettled && !it.excludeFromStats && it.type != 2 && it.category != "资产互转" }
 
         val prevList = db.transactionDao()
             .getFilteredTransactionsByLedgerSync(prevStartMs, prevEndMs, null, null, null, null, null, ledgerId)
             .orEmpty()
-            .filter { it.isSettled && it.type != 2 && it.category != "资产互转" }
+            .filter { it.isSettled && !it.excludeFromStats && it.type != 2 && it.category != "资产互转" }
 
         var totalExpense = 0.0
         var totalIncome = 0.0
@@ -478,7 +478,7 @@ object FinancialReportGenerator {
                 put("messages", JSONArray().apply {
                     put(JSONObject().apply {
                         put("role", "system")
-                        put("content", "你是柏芸记账的温和个人财务顾问。请根据脱敏后的个人记账聚合数据，输出 160~240 字中文财务体检点评：先肯定亮点，再指出 1 个核心优化点，最后给出 2 条具体可执行的省钱或现金流建议。不要使用 Markdown 标题符号，直接分段清晰表达。")
+                        put("content", "你是布卡记账的温和个人财务顾问。请根据脱敏后的个人记账聚合数据，输出 160~240 字中文财务体检点评：先肯定亮点，再指出 1 个核心优化点，最后给出 2 条具体可执行的省钱或现金流建议。不要使用 Markdown 标题符号，直接分段清晰表达。")
                     })
                     put(JSONObject().apply {
                         put("role", "user")

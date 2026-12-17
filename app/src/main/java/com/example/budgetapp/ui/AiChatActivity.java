@@ -47,10 +47,12 @@ import com.example.budgetapp.R;
 import com.example.budgetapp.ai.AiAccountingClient;
 import com.example.budgetapp.ai.AiConfig;
 import com.example.budgetapp.ai.OcrExtractResult;
+import com.example.budgetapp.ai.OfflineScreenshotRecognizer;
 import com.example.budgetapp.ai.ScreenshotOcrHelper;
 import com.example.budgetapp.ai.TransactionDraft;
 import com.example.budgetapp.database.AppDatabase;
 import com.example.budgetapp.database.AssetAccount;
+import com.example.budgetapp.recognition.RecognitionSettings;
 import com.example.budgetapp.util.AssistantConfig;
 import com.example.budgetapp.util.CategoryManager;
 import com.example.budgetapp.util.ScreenshotAutoSaveManager;
@@ -646,6 +648,11 @@ public class AiChatActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
+                if (RecognitionSettings.isOffline(this)) {
+                    runOnUiThread(() -> updateMessage(statusIndex, "正在用离线模式重新识别..."));
+                    recognizeOfflineScreenshot(bitmap, statusIndex, "重新识别完成了，这些是新的账单卡片。确认没问题就直接保存。");
+                    return;
+                }
                 // 重新处理图片数据
                 ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
                 scaleBitmap(bitmap, 1200).compress(Bitmap.CompressFormat.JPEG, 85, outputStream);
@@ -697,11 +704,8 @@ public class AiChatActivity extends AppCompatActivity {
                         });
                     }
                 } else {
-                    runOnUiThread(() -> {
-                        isRefreshing = false;
-                        notifyRefreshStateChanged();
-                        updateMessage(statusIndex, "无法重新识别，视觉模型和文本模型均不可用。");
-                    });
+                    runOnUiThread(() -> updateMessage(statusIndex, "在线模型不可用，已自动切换为离线识别..."));
+                    recognizeOfflineScreenshot(bitmap, statusIndex, "在线模型不可用，已改用离线识别。这些是新的账单卡片，确认没问题就直接保存。");
                 }
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -791,6 +795,11 @@ public class AiChatActivity extends AppCompatActivity {
         isRefreshing = true;
         notifyRefreshStateChanged();
         new Thread(() -> {
+            if (RecognitionSettings.isOffline(this)) {
+                runOnUiThread(() -> updateMessage(statusIndex, "正在用离线模式识别截图..."));
+                recognizeOfflineScreenshot(bitmap, statusIndex, "截图已经通过离线识别整理好了。下面这些卡片可以直接保存，也可以继续修改。");
+                return;
+            }
             // 趁视觉/OCR网络请求耗时期间并行预热本地向量模型，确保返回后即可零延迟推理
             if (com.example.budgetapp.vector.VectorConfig.isEnabled(this)) {
                 com.example.budgetapp.vector.BgeEmbedder.get(this).warmUpAsync();
@@ -847,14 +856,33 @@ public class AiChatActivity extends AppCompatActivity {
                     });
                 }
             } else {
-                runOnUiThread(() -> {
-                    isRefreshing = false;
-                    notifyRefreshStateChanged();
-                    updateMessage(statusIndex, "未配置视觉模型和文本模型，无法识别截图。请先在 AI 设置中配置。");
-                });
+                runOnUiThread(() -> updateMessage(statusIndex, "未配置在线视觉/文本模型，已自动切换为离线识别..."));
+                recognizeOfflineScreenshot(bitmap, statusIndex, "未配置在线模型，已改用离线识别。下面这些卡片可以直接保存，也可以继续修改。");
             }
         }).start();
     }
+
+    /**
+     * 离线识别统一出口：PaddleOCR / ML Kit 取字 + 本地账单解析，全流程不联网。
+     * 调用方必须已经在后台线程。
+     */
+    private void recognizeOfflineScreenshot(Bitmap bitmap, int statusIndex, String intro) {
+        OfflineScreenshotRecognizer.Outcome outcome = OfflineScreenshotRecognizer.recognizeBlocking(this, bitmap);
+        List<AssetAccount> assets = loadAccountingAssets();
+        runOnUiThread(() -> {
+            isRefreshing = false;
+            notifyRefreshStateChanged();
+            if (outcome.drafts == null || outcome.drafts.isEmpty()) {
+                String reason = outcome.error != null ? outcome.error : "未识别到有效账单，请换一张截图重试。";
+                updateMessage(statusIndex, reason);
+                return;
+            }
+            removeMessage(statusIndex);
+            String detail = intro + "\n识别引擎：" + outcome.engineLabel + " · " + outcome.elapsedMs + " ms";
+            addDraftCardsReply(outcome.drafts, assets, detail);
+        });
+    }
+
     private void fallbackToVisionOrFail(int statusIndex, byte[] imageBytes, String mimeType, String fallbackReason) {
     }
     private boolean ensureTextReady() {
@@ -870,10 +898,13 @@ public class AiChatActivity extends AppCompatActivity {
     private boolean ensureScreenshotReady() {
         aiConfig = AiConfig.load(this);
         aiClient.setConfig(aiConfig);
+        if (RecognitionSettings.isOffline(this)) {
+            return true;
+        }
         if (aiConfig.enabled && aiConfig.hasAnyScreenshotSupport()) {
             return true;
         }
-        Toast.makeText(this, "截图记账至少需要启用 AI，并配置 Base URL、API Key、文本模型。", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "在线识别需要先启用 AI 并配置模型；可在「设置 → 识别方式」中切换为离线识别。", Toast.LENGTH_LONG).show();
         return false;
     }
 

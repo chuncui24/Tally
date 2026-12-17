@@ -57,7 +57,7 @@ public class TodayBudgetWidget extends AppWidgetProvider {
                 long startOfToday = cal.getTimeInMillis();
 
                 // 查询今日支出（数据库已自动排除“资产互转”）
-                Double todayExpRaw = db.transactionDao().getTotalAmountByTypeSync(startOfToday, System.currentTimeMillis(), 0);
+                Double todayExpRaw = db.transactionDao().getBudgetAmountByTypeSync(startOfToday, System.currentTimeMillis(), 0);
                 double tExp = (todayExpRaw == null) ? 0.0 : todayExpRaw;
 
                 // 判断是否超支并计算进度

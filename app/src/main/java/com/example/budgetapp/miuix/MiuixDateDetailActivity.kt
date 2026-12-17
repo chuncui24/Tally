@@ -150,6 +150,7 @@ private fun MiuixDateDetailScreen(
         var inc = 0.0
         var exp = 0.0
         for (tx in dayTransactions) {
+            if (tx.excludeFromStats) continue
             val isTransfer = tx.type == 2 || "资产互转" == tx.category
             if (isTransfer) continue
             if (tx.type == 1) inc += tx.amount

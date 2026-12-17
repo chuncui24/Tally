@@ -320,6 +320,14 @@ public class RecordFragment extends Fragment {
             boolean isMinimalist = prefs.getBoolean("minimalist_mode", false);
             btnSettings.setVisibility(isMinimalist ? View.GONE : View.VISIBLE);
         }
+        View btnTemplates = view.findViewById(R.id.btn_record_templates);
+        if (btnTemplates != null) {
+            btnTemplates.setOnClickListener(v ->
+                    com.example.budgetapp.miuix.MiuixEntryTemplateManagerActivity.start(requireContext()));
+            boolean isMinimalist = requireContext().getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                    .getBoolean("minimalist_mode", false);
+            btnTemplates.setVisibility(isMinimalist ? View.GONE : View.VISIBLE);
+        }
 
         tvMonthTitle = view.findViewById(R.id.tv_month_title);
         tvMonthLabel = view.findViewById(R.id.tv_month_label);
@@ -1370,6 +1378,7 @@ public class RecordFragment extends Fragment {
         int month = currentMonth.getMonthValue();
 
         for (Transaction t : transactions) {
+            if (t.excludeFromStats) continue;
             LocalDate date = Instant.ofEpochMilli(t.date).atZone(ZoneId.systemDefault()).toLocalDate();
             if (date.getYear() == year && date.getMonthValue() == month) {
                 boolean isTransfer = (t.type == 2) || "资产互转".equals(t.category);
@@ -1558,6 +1567,7 @@ public class RecordFragment extends Fragment {
 
             for (Transaction t : dayList) {
                 if ("PREVIEW_BILL".equals(t.remark)) continue;
+                if (t.excludeFromStats) continue;
 
                 boolean isTransfer = (t.type == 2) || "资产互转".equals(t.category);
                 if (isTransfer) continue; // 🌟 3. 在单日账单总计中忽略资产转移
@@ -2480,6 +2490,7 @@ public class RecordFragment extends Fragment {
 
                     // 【新增】更新不计入预算的状态与归属账本
                     updateT.excludeFromBudget = isExcludedFromBudget[0];
+                    updateT.excludeFromStats = existingTransaction.excludeFromStats;
                     long selectedLedgerId = ledgerBinding.getSelectedLedgerId();
                     updateT.ledgerId = selectedLedgerId > 0L ? selectedLedgerId : existingTransaction.ledgerId;
 

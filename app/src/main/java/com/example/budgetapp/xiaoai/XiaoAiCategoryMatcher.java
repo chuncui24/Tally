@@ -7,7 +7,10 @@ import android.util.Log;
 import com.example.budgetapp.ai.AiAccountingClient;
 import com.example.budgetapp.ai.AiConfig;
 import com.example.budgetapp.util.CategoryManager;
+import com.example.budgetapp.util.AiCategoryRuleManager;
+import com.example.budgetapp.util.CategoryRule;
 import com.example.budgetapp.vector.CategoryPredictor;
+import com.example.budgetapp.recognition.DefaultCategoryRules;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -57,6 +60,13 @@ public final class XiaoAiCategoryMatcher {
         Map<String, List<String>> tree = loadUserCategoryTree(context, txType, subEnabled);
         String cleanedRemark = cleanRemarkPrefix(rawNote);
 
+        // 用户显式规则最高优先：立即生效，不被旧缓存/向量预测/云端精排覆盖。
+        CategoryRule userRule = AiCategoryRuleManager.findMatchingRule(
+                context, txType, (cleanedRemark == null ? "" : cleanedRemark) + " " + (xiaoAiCat == null ? "" : xiaoAiCat));
+        if (userRule != null) {
+            return new MatchResult(userRule.getCategory(), userRule.getSubCategory(), cleanedRemark, "user_rule", true);
+        }
+
         if (tree.isEmpty()) {
             String fallbackCat = !TextUtils.isEmpty(xiaoAiCat) ? xiaoAiCat : "其他";
             return new MatchResult(fallbackCat, "", cleanedRemark, "local", false);
@@ -97,7 +107,7 @@ public final class XiaoAiCategoryMatcher {
         }
 
         // 3. 实时分类树动态匹配（0ms）
-        return matchLocallyAgainstUserTree(tree, subEnabled, xiaoAiCat, rawNote, cleanedRemark);
+        return matchLocallyAgainstUserTree(tree, subEnabled, txType, xiaoAiCat, rawNote, cleanedRemark);
     }
 
     /**
@@ -191,7 +201,7 @@ public final class XiaoAiCategoryMatcher {
         return !r.isEmpty() ? r : c;
     }
 
-    private static MatchResult matchLocallyAgainstUserTree(Map<String, List<String>> tree, boolean subEnabled,
+    private static MatchResult matchLocallyAgainstUserTree(Map<String, List<String>> tree, boolean subEnabled, int txType,
                                                            String xiaoAiCat, String rawNote, String cleanedRemark) {
         String catHint = xiaoAiCat != null ? xiaoAiCat.trim() : "";
         String noteHint = rawNote != null ? rawNote.trim() : "";
@@ -208,7 +218,25 @@ public final class XiaoAiCategoryMatcher {
         }
 
         // 2. 精确匹配一级分类
+        // 供应商只给出“购物/其他”等泛化提示、或没有提示时，先用确定性商户规则细化。
+        // 具体一级提示（如“医疗”）仍按供应商结果，内置规则不强行覆盖。
+        if ((catHint.isEmpty() || DefaultCategoryRules.isGenericCategoryName(catHint))
+                && !cleanedRemark.isEmpty()) {
+            DefaultCategoryRules.Match builtIn = DefaultCategoryRules.match(
+                    cleanedRemark + (catHint.isEmpty() ? "" : " " + catHint), txType, tree);
+            if (builtIn != null) {
+                return new MatchResult(builtIn.category, builtIn.subCategory, cleanedRemark, "builtin", false);
+            }
+        }
         if (!catHint.isEmpty() && tree.containsKey(catHint)) {
+            // 上游只给出一级时，用同一一级下的内置规则补全二级；跨一级仍以上游提示为准。
+            if (subEnabled && !cleanedRemark.isEmpty()) {
+                DefaultCategoryRules.Match builtIn = DefaultCategoryRules.match(cleanedRemark, txType, tree);
+                if (builtIn != null && catHint.equals(builtIn.category)
+                        && builtIn.subCategory != null && !builtIn.subCategory.isEmpty()) {
+                    return new MatchResult(catHint, builtIn.subCategory, cleanedRemark, "builtin", false);
+                }
+            }
             return new MatchResult(catHint, "", cleanedRemark, "local", false);
         }
 

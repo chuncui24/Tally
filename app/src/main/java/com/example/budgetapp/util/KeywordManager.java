@@ -2,6 +2,7 @@ package com.example.budgetapp.util;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import com.example.budgetapp.recognition.RecognitionRulePack;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -21,6 +22,11 @@ public class KeywordManager {
     public static final String PKG_MEITUAN = "com.sankuai.meituan";
 
     public static final String PKG_UNIONPAY = "com.unionpay"; // 【新增】云闪付包名
+    public static final String PKG_MEITUAN_WAIMAI = "com.sankuai.meituan.takeoutnew";
+    public static final String PKG_ELEME = "me.ele";
+    public static final String PKG_DIGITAL_RMB = "cn.gov.pbc.dcep";
+
+    private static final String KEY_BUILTIN_SEED_VERSION = "builtin_keyword_seed_version";
 
     // 类型常量
     public static final int TYPE_EXPENSE = 0;
@@ -40,6 +46,9 @@ public class KeywordManager {
         apps.put(PKG_MEITUAN, "美团");
         apps.put(PKG_UNIONPAY, "云闪付");
         apps.put("com.ss.android.ugc.lifeservices", "抖省省");
+        apps.put(PKG_MEITUAN_WAIMAI, "美团外卖");
+        apps.put(PKG_ELEME, "饿了么");
+        apps.put(PKG_DIGITAL_RMB, "数字人民币");
         return apps;
     }
 
@@ -129,17 +138,20 @@ public class KeywordManager {
      */
     public static void initDefaults(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
-        
-        if (prefs.getAll().isEmpty()) {
-//            // --- 微信 ---
-//            // 支出
-//            addKeyword(context, PKG_WECHAT, TYPE_EXPENSE, "付款方式");
-//            // 收入 (包含收款和退款)
-//            addKeyword(context, PKG_WECHAT, TYPE_INCOME, "已存入零钱");
-//
-//            // --- 支付宝 ---
-//            // 支出
-//            addKeyword(context, PKG_ALIPAY, TYPE_EXPENSE, "支付成功");
+        int installedVersion = prefs.getInt(KEY_BUILTIN_SEED_VERSION, 0);
+        if (installedVersion >= RecognitionRulePack.DEFAULT_TRIGGER_SEED_VERSION) return;
+
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String pkg : getSupportedApps().keySet()) {
+            for (int type : new int[]{TYPE_EXPENSE, TYPE_INCOME}) {
+                String key = "keywords_" + pkg + "_" + type;
+                // 已经存在的键代表用户使用过/主动清空过，绝不把删除过的默认词重新塞回去。
+                if (prefs.contains(key)) continue;
+                Set<String> defaults = RecognitionRulePack.getDefaultTriggers(pkg, type);
+                if (!defaults.isEmpty()) editor.putStringSet(key, defaults);
+            }
         }
+        editor.putInt(KEY_BUILTIN_SEED_VERSION, RecognitionRulePack.DEFAULT_TRIGGER_SEED_VERSION);
+        editor.apply();
     }
 }

@@ -158,6 +158,7 @@ private fun MiuixCategoryListScreen(
     val baseList = remember(allTransactions, category, type, startDate, endDate) {
         val zone = ZoneId.systemDefault()
         allTransactions.filter { tx ->
+            if (tx.excludeFromStats) return@filter false
             if (tx.type != type) return@filter false
             if (tx.category != category) return@filter false
             val txDate = Instant.ofEpochMilli(tx.date).atZone(zone).toLocalDate()

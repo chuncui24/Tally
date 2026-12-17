@@ -338,6 +338,11 @@ fun MiuixSettingsScreen(
                             title = "自动续费设置",
                             onClick = { navState.push(MiuixSettingsRoute.AutoRenewal) }
                         )
+                        SuperArrow(
+                            title = "效率工具箱",
+                            summary = "记账模板、批量编辑、净资产趋势与存钱计划",
+                            onClick = { context.startActivity(Intent(context, MiuixFeatureCenterActivity::class.java)) }
+                        )
                         if (!hideOvertime) {
                             SuperArrow(
                                 title = "加班薪资标准",
@@ -355,12 +360,31 @@ fun MiuixSettingsScreen(
                             onClick = { navState.push(MiuixSettingsRoute.AiSetting) }
                         )
                         SuperArrow(
+                            title = "截图方式",
+                            summary = com.example.budgetapp.capture.CaptureSettings.modeLabel(
+                                com.example.budgetapp.capture.CaptureSettings.getMode(context)
+                            ),
+                            onClick = { navState.push(MiuixSettingsRoute.ScreenshotSettings) }
+                        )
+                        SuperArrow(
+                            title = "识别方式",
+                            summary = com.example.budgetapp.recognition.RecognitionSettings.label(
+                                com.example.budgetapp.recognition.RecognitionSettings.getMode(context)
+                            ),
+                            onClick = { navState.push(MiuixSettingsRoute.RecognitionSettings) }
+                        )
+                        SuperArrow(
                             title = "记账助手设置",
                             onClick = { context.startActivity(Intent(context, AssistantManagerActivity::class.java)) }
                         )
                         SuperArrow(
                             title = "日志",
                             onClick = { navState.push(MiuixSettingsRoute.AutoTrackLog) }
+                        )
+                        SuperArrow(
+                            title = "后台隐藏与保活",
+                            summary = if (com.example.budgetapp.keepalive.KeepAliveSettings.isEnabled(context)) "保活已开启" else "常驻通知、隐藏任务卡片与电池白名单",
+                            onClick = { navState.push(MiuixSettingsRoute.KeepAliveSettings) }
                         )
                     }
                 }
@@ -454,7 +478,7 @@ fun MiuixSettingsScreen(
                         WindowDialog(
                             show = showPremiumDialog && !premiumActivated,
                             title = "激活高级设置",
-                            summary = "柏芸记账采取诚信付款方式，打赏任意金额即可激活高级设置。您也可以先体验，若觉得软件不错，后续可在设置页面的“捐赠支持”中补票。柏芸记账是纯本地项目，不设检测逻辑，不绑定账号系统。使用柏芸记账前请查看用户须知。",
+                            summary = "布卡记账采取诚信付款方式，打赏任意金额即可激活高级设置。您也可以先体验，若觉得软件不错，后续可在设置页面的“捐赠支持”中补票。布卡记账是纯本地项目，不设检测逻辑，不绑定账号系统。使用布卡记账前请查看用户须知。",
                             onDismissRequest = {
                                 showPremiumDialog = false
                                 if (!premiumActivated) {
@@ -595,7 +619,7 @@ fun MiuixSettingsScreen(
                                                         put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "${target.second}_${System.currentTimeMillis()}.png")
                                                         put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
                                                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                                                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/柏芸记账")
+                                                            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/布卡记账")
                                                         }
                                                     }
                                                     val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
@@ -661,6 +685,12 @@ fun MiuixSettingsScreen(
                     activity = activity,
                     onBack = popPage
                 )
+                MiuixSettingsRoute.ScreenshotSettings -> MiuixScreenshotSettingsScreen(onBack = popPage)
+                MiuixSettingsRoute.RecognitionSettings -> MiuixRecognitionSettingsScreen(
+                    onBack = popPage,
+                    onOpenAiSettings = { navState.push(MiuixSettingsRoute.AiSetting) }
+                )
+                MiuixSettingsRoute.KeepAliveSettings -> MiuixKeepAliveSettingsScreen(onBack = popPage)
                 MiuixSettingsRoute.BackupRestore -> MiuixBackupRestorePage(
                     onBack = popPage,
                     onAction = { key -> callbacks.onBackupAction(key) }

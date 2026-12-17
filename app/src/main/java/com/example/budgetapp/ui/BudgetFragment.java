@@ -61,6 +61,7 @@ public class BudgetFragment extends Fragment {
     private boolean isFabVisible = true;
     private boolean isFabAnimating = false;
     private RecyclerView currentRecyclerView;
+    private View btnSavingsPlan;
 
     @Nullable
     @Override
@@ -90,6 +91,11 @@ public class BudgetFragment extends Fragment {
         viewPager = view.findViewById(R.id.vp_budget);
         tabLayout = view.findViewById(R.id.tab_layout_budget);
         TextView tvGoalsTitle = view.findViewById(R.id.tv_goals_title); // 新增的标题
+        btnSavingsPlan = view.findViewById(R.id.btn_savings_plan);
+        if (btnSavingsPlan != null) {
+            btnSavingsPlan.setOnClickListener(v ->
+                    com.example.budgetapp.miuix.MiuixSavingPlanActivity.start(requireContext()));
+        }
 
         BudgetPagerAdapter pagerAdapter = new BudgetPagerAdapter(isDetailedEnabled);
         viewPager.setAdapter(pagerAdapter);
@@ -105,6 +111,7 @@ public class BudgetFragment extends Fragment {
         if (isDetailedEnabled) {
             tabLayout.setVisibility(View.VISIBLE);
             tvGoalsTitle.setVisibility(View.GONE);
+            if (btnSavingsPlan != null) btnSavingsPlan.setVisibility(View.GONE);
 
             new TabLayoutMediator(tabLayout, viewPager, (tab, position) -> {
                 tab.setText(position == 0 ? "详细预算" : "存储目标");
@@ -129,6 +136,7 @@ public class BudgetFragment extends Fragment {
         } else {
             tabLayout.setVisibility(View.GONE);
             tvGoalsTitle.setVisibility(View.VISIBLE);
+            if (btnSavingsPlan != null) btnSavingsPlan.setVisibility(View.VISIBLE);
             viewPager.setCurrentItem(0, false);
             // 未开启详细模式时，默认显示按钮
             btnAddGoal.setVisibility(View.VISIBLE);
@@ -159,9 +167,11 @@ public class BudgetFragment extends Fragment {
         if (position == 0) {
             btnAdd.setVisibility(View.GONE);
             btnHistory.setVisibility(View.GONE);
+            if (btnSavingsPlan != null) btnSavingsPlan.setVisibility(View.GONE);
         } else {
             btnAdd.setVisibility(View.VISIBLE);
             btnHistory.setVisibility(View.VISIBLE);
+            if (btnSavingsPlan != null) btnSavingsPlan.setVisibility(View.VISIBLE);
         }
     }
     

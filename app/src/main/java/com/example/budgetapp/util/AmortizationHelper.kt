@@ -85,7 +85,8 @@ object AmortizationHelper {
             subCategory = src.subCategory
             targetObject = src.targetObject
             photoPath = src.photoPath
-            excludeFromBudget = src.excludeFromBudget
+        excludeFromBudget = src.excludeFromBudget
+        excludeFromStats = src.excludeFromStats
             isSettled = src.isSettled
             recurringRuleId = src.recurringRuleId
             scheduledExecuteTime = src.scheduledExecuteTime
