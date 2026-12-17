@@ -44,6 +44,13 @@ public class MyApplication extends Application {
 
         // 0. 启动全局应用日志采集与崩溃捕获（零侵入收集本进程 Logcat 与未捕获异常）
         com.example.budgetapp.util.AutoTrackLogManager.init(this);
+        // 本地 MCP 服务：默认关闭，仅当用户已在设置中开启过时随进程启动（失败静默）
+        try {
+            if (com.example.budgetapp.mcp.McpConfig.isEnabled(this)) {
+                com.example.budgetapp.mcp.McpLocalServer.start(this);
+            }
+        } catch (Throwable ignored) {
+        }
         // 统一强制切换至 Miuix 主题（兼容旧版本升级迁移）
         com.example.budgetapp.util.ThemeConfig.ensureMiuixMode(this);
 

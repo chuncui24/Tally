@@ -339,6 +339,7 @@ internal sealed interface MiuixSettingsRoute {
     data object ScreenshotSettings : MiuixSettingsRoute
     data object RecognitionSettings : MiuixSettingsRoute
     data object KeepAliveSettings : MiuixSettingsRoute
+    data object McpSettings : MiuixSettingsRoute
     data object BackupRestore : MiuixSettingsRoute
     data object WebdavSettings : MiuixSettingsRoute
     data object PhotoBackup : MiuixSettingsRoute
@@ -347,7 +348,6 @@ internal sealed interface MiuixSettingsRoute {
     data object UserNotice : MiuixSettingsRoute
     data object PrivacyPolicy : MiuixSettingsRoute
     data object OpenSourceLicense : MiuixSettingsRoute
-    data object Donate : MiuixSettingsRoute
     data object KeywordSetting : MiuixSettingsRoute
 }
 

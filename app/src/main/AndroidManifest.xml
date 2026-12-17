@@ -298,12 +298,6 @@
             android:exported="false"/>
 
         <activity
-            android:name=".ui.DonateActivity"
-            android:label="捐赠支持"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
             android:name=".ui.AiGuideActivity"
             android:label="AI 记账配置指南"
             android:theme="@style/Theme.BudgetApp"

@@ -10,9 +10,11 @@ import com.example.budgetapp.database.CategoryVectorDao;
 import com.example.budgetapp.util.CategoryManager;
 
 import java.security.MessageDigest;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -177,7 +179,23 @@ public final class CategoryVectorStore {
     }
 
     public long totalBytes() {
-        return dao.totalVectorBytes();
+        // 真实占用 = 已学习样本表 + 分类锚点表（旧实现只统计了 category_vectors.vector 一列，
+        // 空库时会被 UI 的 Math.max(1, …) 显示成 1 KB，且完全漏掉 category_anchors）。
+        return dao.totalStoredBytes() + anchorDao.dao.totalStoredBytes();
+    }
+
+    /** 本地向量模型副本（BgeEmbedder 首次加载时从 assets 复制到 filesDir/vector）的实际文件大小。 */
+    public long modelFileBytes(Context ctx) {
+        if (ctx == null) return 0;
+        File f = new File(ctx.getApplicationContext().getFilesDir(), "vector/bge-small-zh-v1.5-int8.onnx");
+        return f.exists() ? f.length() : 0;
+    }
+
+    public static String formatBytes(long bytes) {
+        if (bytes <= 0) return "0 B";
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024L * 1024L) return String.format(Locale.US, "%.1f KB", bytes / 1024.0);
+        return String.format(Locale.US, "%.1f MB", bytes / 1024.0 / 1024.0);
     }
 
     public void clearAll() {

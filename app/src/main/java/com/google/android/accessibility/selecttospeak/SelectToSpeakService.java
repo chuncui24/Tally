@@ -4205,7 +4205,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 } catch (Exception e) {}
             }
 
-            // 3. 提取转账说明 (如：捐赠支持)
+            // 3. 提取转账说明 (如：房租)
             if ("转账说明".equals(content) || "收款备注".equals(content)) {
                 for (int j = i + 1; j < allNodes.size(); j++) {
                     AccessibilityNodeInfo nextNode = allNodes.get(j);
@@ -4270,7 +4270,7 @@ public class SelectToSpeakService extends AccessibilityService {
                 displayTime = displayFormat.format(new java.util.Date(now));
             }
 
-            // 构造记录标识，如："04-08 20:42 捐赠支持"
+            // 构造记录标识，如："04-08 20:42 房租"
             final String recordIdentifier = displayTime + " " + note;
             final double finalAmount = amount;
             final long finalTimestamp = parsedTimestamp;

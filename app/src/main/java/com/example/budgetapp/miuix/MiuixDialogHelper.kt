@@ -353,4 +353,73 @@ object MiuixDialogHelper {
             )
         )
     }
+
+    /**
+     * 原生 Miuix 动作菜单弹窗（替代原生 AlertDialog.setItems 列表弹窗）。
+     * 菜单项按传入顺序纵向排列，点击后先收起弹窗再回调 onAction(下标)。
+     */
+    @JvmStatic
+    fun showActionMenuDialog(
+        activity: Activity,
+        title: String?,
+        actions: Array<String>,
+        onAction: Consumer<Int>
+    ) {
+        val contentRoot = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        var show by mutableStateOf(false)
+        var cleanedUp = false
+
+        lateinit var composeView: ComposeView
+        fun dismissAndRemove(afterDismiss: (() -> Unit)? = null) {
+            if (!show && cleanedUp) return
+            show = false
+            if (!cleanedUp) {
+                cleanedUp = true
+                composeView.postDelayed({
+                    (composeView.parent as? ViewGroup)?.removeView(composeView)
+                    afterDismiss?.invoke()
+                }, 320L)
+            }
+        }
+
+        composeView = ComposeView(activity).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                BudgetMiuixTheme {
+                    LaunchedEffect(Unit) { show = true }
+                    WindowDialog(
+                        show = show,
+                        title = title,
+                        onDismissRequest = { dismissAndRemove() }
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            actions.forEachIndexed { index, label ->
+                                TextButton(
+                                    text = label,
+                                    onClick = { dismissAndRemove { onAction.accept(index) } },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            TextButton(
+                                text = "取消",
+                                onClick = { dismissAndRemove() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        contentRoot.addView(
+            composeView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
 }

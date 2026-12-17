@@ -74,7 +74,6 @@ import com.example.budgetapp.MyApplication
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.ui.AiGuideActivity
 import com.example.budgetapp.ui.DefaultPageActivity
-import com.example.budgetapp.ui.DonateActivity
 import com.example.budgetapp.ui.OpenSourceLicenseActivity
 import com.example.budgetapp.ui.PrivacyPolicyActivity
 import com.example.budgetapp.ui.UserNoticeActivity
@@ -539,14 +538,6 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.OpenSourceLicense)
                                     ?: context.startActivity(Intent(context, OpenSourceLicenseActivity::class.java))
-                            }
-                        )
-                        SuperArrow(
-                            title = "赞赏与支持",
-                            summary = "请开发者喝杯咖啡",
-                            onClick = {
-                                navigator?.invoke(MiuixSettingsRoute.Donate)
-                                    ?: context.startActivity(Intent(context, DonateActivity::class.java))
                             }
                         )
                     }

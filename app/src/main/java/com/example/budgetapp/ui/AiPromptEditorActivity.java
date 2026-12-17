@@ -557,11 +557,18 @@ public class AiPromptEditorActivity extends AppCompatActivity {
                 
                 runOnUiThread(() -> {
                     if (!result.isValid) {
-                        new AlertDialog.Builder(this)
-                                .setTitle("导入失败")
-                                .setMessage("导入的提示词不符合要求：\n\n" + result.errorMessage)
-                                .setPositiveButton("确定", null)
-                                .show();
+                        if (com.example.budgetapp.util.ThemeConfig.isMiuixMode(this)) {
+                            com.example.budgetapp.miuix.MiuixDialogHelper.showConfirmDialog(
+                                    this, "导入失败",
+                                    "导入的提示词不符合要求：\n\n" + result.errorMessage,
+                                    "确定", "取消", false, () -> {});
+                        } else {
+                            new AlertDialog.Builder(this)
+                                    .setTitle("导入失败")
+                                    .setMessage("导入的提示词不符合要求：\n\n" + result.errorMessage)
+                                    .setPositiveButton("确定", null)
+                                    .show();
+                        }
                         return;
                     }
                     

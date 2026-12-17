@@ -163,12 +163,13 @@ fun MiuixBackupRestorePage(
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     SuperArrow(title = "钱迹 (JSON)", onClick = { onAction("import_external") })
                     SuperArrow(title = "蜜蜂记账 (CSV)", onClick = { onAction("import_beecount") })
-                    SuperArrow(title = "一木记账 (xls)", onClick = { onAction("import_yimu") })
+                    SuperArrow(title = "一木记账 (xlsx/xls/CSV)", onClick = { onAction("import_yimu") })
                     SuperArrow(title = "咔皮记账 (xlsx)", onClick = { onAction("import_kapi") })
                     SuperArrow(title = "小青账 (CSV)", onClick = { onAction("import_xiaoqing") })
                     SuperArrow(title = "飞鸭记账 (CSV)", onClick = { onAction("import_feiya") })
                     SuperArrow(title = "小星记账 (xlsx/xls/CSV)", onClick = { onAction("import_xiaoxing") })
                     SuperArrow(title = "Verifin (Zip/JSON)", onClick = { onAction("import_verifin") })
+                    SuperArrow(title = "从其他表格导入数据 (CSV，自动识别列)", onClick = { onAction("import_generic") })
                 }
             }
 

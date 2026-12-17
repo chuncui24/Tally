@@ -1356,17 +1356,21 @@ public class RecordFragment extends Fragment {
 
     private void showMiuixBillActions(Transaction transaction) {
         boolean transfer = transaction.type == 2 || "资产互转".equals(transaction.category);
-        AlertDialog dialog = new AlertDialog.Builder(requireContext())
-                .setItems(new String[]{transfer ? "删除转账" : "编辑账单", "查看当日明细"}, (d, which) -> {
+        String[] actions = new String[]{transfer ? "删除转账" : "编辑账单", "查看当日明细"};
+        // 使用工程统一的 Compose Miuix WindowDialog（BudgetMiuixTheme + 自定义壁纸实时毛玻璃），
+        // 不再使用原生 AlertDialog.setItems 列表弹窗。
+        com.example.budgetapp.miuix.MiuixDialogHelper.showActionMenuDialog(
+                requireActivity(),
+                null,
+                actions,
+                which -> {
                     if (which == 0) {
                         openMiuixBill(transaction);
                     } else {
                         showDateDetailDialog(Instant.ofEpochMilli(transaction.date)
                                 .atZone(ZoneId.systemDefault()).toLocalDate());
                     }
-                }).create();
-        com.example.budgetapp.miuix.MiuixViewStyler.applyHyperOsGlassWindow(requireContext(), dialog.getWindow());
-        dialog.show();
+                });
     }
 
     private void calculateMonthTotals(List<Transaction> transactions) {
