@@ -54,13 +54,14 @@ import com.example.budgetapp.util.HapticUtils
 import com.example.budgetapp.util.LedgerManager
 import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DecimalFormat
 
@@ -195,7 +196,7 @@ private fun MiuixLedgerManagerScreen(
             colorMode = colorMode,
             actions = {
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                     contentDescription = "新建账本",
                     onClick = {
                         HapticUtils.tap(hostView)
@@ -685,7 +686,7 @@ private fun LedgerCardItem(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.More,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
                             contentDescription = "更多操作",
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(18.dp)

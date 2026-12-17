@@ -58,9 +58,9 @@ import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 interface MiuixSettingsCallbacks {
@@ -195,16 +195,16 @@ fun MiuixSettingsScreen(
                             item {
                                 SmallTitle(text = "外观与体验")
                                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                                    SuperArrow(
+                                    ArrowPreference(
                                         title = "主题设置",
                                         summary = if (customBgActive) "$colorModeLabel · 自定义背景" else colorModeLabel,
                                         onClick = { navState.push(MiuixSettingsRoute.ThemeSettings) }
                                     )
-                                    SuperArrow(
+                                    ArrowPreference(
                                         title = "应用默认页面设置",
                                         onClick = { navState.push(MiuixSettingsRoute.DefaultPage) }
                                     )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "记账界面默认显示",
                             summary = displayItems[displayMode],
                             items = displayItems,
@@ -215,7 +215,7 @@ fun MiuixSettingsScreen(
                                 Toast.makeText(context, "已设置为默认显示: ${displayItems[idx]}", Toast.LENGTH_SHORT).show()
                             }
                         )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "快捷按钮设置",
                             summary = quickItems[quickMode],
                             items = quickItems,
@@ -226,7 +226,7 @@ fun MiuixSettingsScreen(
                                 Toast.makeText(context, "已设置为: ${quickItems[idx]}", Toast.LENGTH_SHORT).show()
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "振动",
                             summary = "开启点击、滑动与切换的触感反馈",
                             checked = hapticEnabled,
@@ -239,13 +239,13 @@ fun MiuixSettingsScreen(
                             }
                         )
                         if (hapticEnabled) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "振动控件细分",
                                 summary = "已开启 $enabledHapticScopeCount/${hapticScopes.size} 项（导航栏、日历、选择器等）",
                                 onClick = { navState.push(MiuixSettingsRoute.HapticSettings) }
                             )
                         }
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "账单备注单行显示",
                             summary = "开启后账单列表中的长备注仅显示一行，超出以“...”省略",
                             checked = singleLineRemark,
@@ -255,7 +255,7 @@ fun MiuixSettingsScreen(
                                 ThemeConfig.setSingleLineRemarkEnabled(context, checked)
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "隐藏加班",
                             summary = "开启后隐藏所有加班相关入口与统计",
                             checked = hideOvertime,
@@ -273,7 +273,7 @@ fun MiuixSettingsScreen(
                                 ).show()
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "极简模式",
                             summary = "开启后隐藏记账页设置按钮，改为长按底部「统计」进入设置",
                             checked = minimalist,
@@ -294,7 +294,7 @@ fun MiuixSettingsScreen(
                 item {
                     SmallTitle(text = "记账与财务")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "多账本",
                             summary = "开启后，长按底部「记账」图标可切换或管理账本",
                             checked = multiLedgerEnabled,
@@ -314,32 +314,32 @@ fun MiuixSettingsScreen(
                                 }
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "分类预设设置",
                             onClick = { navState.push(MiuixSettingsRoute.CategorySettings) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "预算管理设置",
                             onClick = { navState.push(MiuixSettingsRoute.BudgetManagement) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "资产设置",
                             onClick = { navState.push(MiuixSettingsRoute.AutoAsset) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "货币单位设置",
                             onClick = { navState.push(MiuixSettingsRoute.CurrencySettings) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "周期记账设置",
                             onClick = { navState.push(MiuixSettingsRoute.RecurringTransaction) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "自动续费设置",
                             onClick = { navState.push(MiuixSettingsRoute.AutoRenewal) }
                         )
                         if (!hideOvertime) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "加班薪资标准",
                                 onClick = { navState.push(MiuixSettingsRoute.OvertimeSettings) }
                             )
@@ -350,15 +350,15 @@ fun MiuixSettingsScreen(
                 item {
                     SmallTitle(text = "智能与自动化")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 记账配置",
                             onClick = { navState.push(MiuixSettingsRoute.AiSetting) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "记账助手设置",
                             onClick = { context.startActivity(Intent(context, AssistantManagerActivity::class.java)) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "日志",
                             onClick = { navState.push(MiuixSettingsRoute.AutoTrackLog) }
                         )
@@ -368,29 +368,29 @@ fun MiuixSettingsScreen(
                 item {
                     SmallTitle(text = "数据与安全")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "数据备份与恢复",
                             onClick = { navState.push(MiuixSettingsRoute.BackupRestore) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "WebDAV 云端备份",
                             onClick = { navState.push(MiuixSettingsRoute.WebdavSettings) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "照片备注设置",
                             onClick = { navState.push(MiuixSettingsRoute.PhotoBackup) }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "密码与生物识别",
                             onClick = { navState.push(MiuixSettingsRoute.SecuritySettings) }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "演示数据",
                             summary = "开启后使用虚拟数据覆盖显示，关闭后恢复原数据",
                             checked = demoMode,
                             enabled = !demoSwitching,
                             onCheckedChange = { checked ->
-                                if (demoSwitching) return@SuperSwitch
+                                    if (demoSwitching) return@SwitchPreference
                                 demoSwitching = true
                                 demoMode = checked
                                 com.example.budgetapp.util.HapticUtils.toggle(hostView, checked)
@@ -415,7 +415,7 @@ fun MiuixSettingsScreen(
                 item {
                     SmallTitle(text = "其他")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "关于",
                             onClick = { navState.push(MiuixSettingsRoute.About) }
                         )
@@ -806,7 +806,7 @@ private fun MiuixHapticSettingsPage(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "总开关")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "开启振动反馈",
                         summary = if (globalEnabled) "已开启 $enabledCount/${scopes.size} 类控件触感反馈" else "已关闭全部触感反馈",
                         checked = globalEnabled,
@@ -829,7 +829,7 @@ private fun MiuixHapticSettingsPage(onBack: () -> Unit) {
                             val checked = remember(scopeVersion, scope) {
                                 com.example.budgetapp.util.HapticUtils.isScopeFlagEnabled(context, scope)
                             }
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = scope.title,
                                 summary = scope.summary,
                                 checked = checked,

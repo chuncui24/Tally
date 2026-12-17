@@ -1,7 +1,9 @@
 package com.example.budgetapp.ai;
 
 import android.graphics.Bitmap;
+import android.content.Context;
 
+import com.example.budgetapp.pack.FeaturePackManager;
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
@@ -22,7 +24,8 @@ public class ScreenshotOcrHelper {
             "收款", "到账", "入账", "收入", "退款成功"
     };
 
-    public OcrExtractResult extract(Bitmap bitmap) throws Exception {
+    public OcrExtractResult extract(Context context, Bitmap bitmap) throws Exception {
+        FeaturePackManager.requireOcrRuntime(context);
         TextRecognizer recognizer = TextRecognition.getClient(new ChineseTextRecognizerOptions.Builder().build());
         try {
             Text text = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)));

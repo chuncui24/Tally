@@ -77,12 +77,13 @@ import com.google.android.material.tabs.TabLayout
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Sort
-import top.yukonga.miuix.kmp.icon.extended.Timer
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.icon.symbol.Timer
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
@@ -98,6 +99,11 @@ internal const val MIUIX_MODULE_TITLE_SIZE_SP = 28
 internal const val MIUIX_MODULE_TITLE_WEIGHT = 600
 
 object MiuixViewStyler {
+
+    private sealed interface TopBarIcon {
+        data class Symbol(val symbol: VariableSymbol) : TopBarIcon
+        data class Vector(val imageVector: ImageVector) : TopBarIcon
+    }
 
     data class Palette(
         val isDark: Boolean,
@@ -564,12 +570,12 @@ object MiuixViewStyler {
             fabContainer.visibility = View.GONE
             val transferFab = root.findViewById<View>(R.id.fab_transfer_asset)
             val addFab = root.findViewById<View>(R.id.fab_add_asset)
-            val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
+            val actions = buildList<Triple<TopBarIcon, String, () -> Unit>> {
                 if (transferFab != null) {
-                    add(Triple(miuixTransferIcon(), "转移资产") { transferFab.performClick() })
+                    add(Triple(TopBarIcon.Vector(miuixTransferIcon()), "转移资产") { transferFab.performClick() })
                 }
                 if (addFab != null) {
-                    add(Triple(MiuixIcons.Regular.Add, "添加资产") { addFab.performClick() })
+                    add(Triple(TopBarIcon.Symbol(MiuixIcons.Symbol.Add), "添加资产") { addFab.performClick() })
                 }
             }
             attachMiuixTopBarActions(context, root.findViewById(R.id.tv_top_title), palette, actions, statusBarTopPx)
@@ -585,12 +591,12 @@ object MiuixViewStyler {
             fabContainer.visibility = View.GONE
             val historyFab = root.findViewById<View>(R.id.btn_budget_history)
             val addGoalFab = root.findViewById<View>(R.id.btn_add_goal)
-            val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
+            val actions = buildList<Triple<TopBarIcon, String, () -> Unit>> {
                 if (historyFab != null) {
-                    add(Triple(miuixHistoryIcon(), "预算历史") { historyFab.performClick() })
+                    add(Triple(TopBarIcon.Vector(miuixHistoryIcon()), "预算历史") { historyFab.performClick() })
                 }
                 if (addGoalFab != null) {
-                    add(Triple(MiuixIcons.Regular.Add, "添加目标") { addGoalFab.performClick() })
+                    add(Triple(TopBarIcon.Symbol(MiuixIcons.Symbol.Add), "添加目标") { addGoalFab.performClick() })
                 }
             }
             attachMiuixTopBarActions(context, root.findViewById(R.id.tv_top_title), palette, actions, statusBarTopPx)
@@ -851,7 +857,7 @@ object MiuixViewStyler {
             setContent {
                 BudgetMiuixTheme {
                     MiuixTopBarCircleButton(
-                        imageVector = MiuixIcons.Regular.More,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
                         contentDescription = "菜单",
                         onClick = { btnMenu.performClick() }
                     )
@@ -865,7 +871,7 @@ object MiuixViewStyler {
         context: Context,
         titleView: View?,
         palette: Palette,
-        actions: List<Triple<ImageVector, String, () -> Unit>>,
+        actions: List<Triple<TopBarIcon, String, () -> Unit>>,
         statusBarTopPx: Int = 0
     ) {
         if (titleView == null || actions.isEmpty()) return
@@ -920,11 +926,18 @@ object MiuixViewStyler {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         actions.forEach { (icon, desc, onClick) ->
-                            MiuixTopBarCircleButton(
-                                imageVector = icon,
-                                contentDescription = desc,
-                                onClick = onClick
-                            )
+                            when (icon) {
+                                is TopBarIcon.Symbol -> MiuixTopBarCircleButton(
+                                    painter = rememberSymbolPainter(icon.symbol),
+                                    contentDescription = desc,
+                                    onClick = onClick
+                                )
+                                is TopBarIcon.Vector -> MiuixTopBarCircleButton(
+                                    imageVector = icon.imageVector,
+                                    contentDescription = desc,
+                                    onClick = onClick
+                                )
+                            }
                         }
                     }
                 }
@@ -1301,7 +1314,7 @@ object MiuixViewStyler {
                         modifier = Modifier.size(38.dp)
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Filter,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Filter),
                             contentDescription = "筛选",
                             tint = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.size(21.dp)
@@ -1345,7 +1358,7 @@ object MiuixViewStyler {
             }
         }
         fun buildPillBtn(
-            icon: ImageVector,
+            icon: TopBarIcon,
             desc: String,
             marginEnd: Int,
             onClick: () -> Unit,
@@ -1391,12 +1404,20 @@ object MiuixViewStyler {
                 isFocusable = false
                 setContent {
                     BudgetMiuixTheme {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(MiuixTopBarActionIconSize)
-                        )
+                        when (icon) {
+                            is TopBarIcon.Symbol -> Icon(
+                                painter = rememberSymbolPainter(icon.symbol),
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(MiuixTopBarActionIconSize)
+                            )
+                            is TopBarIcon.Vector -> Icon(
+                                imageVector = icon.imageVector,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(MiuixTopBarActionIconSize)
+                            )
+                        }
                     }
                 }
             }
@@ -1408,7 +1429,7 @@ object MiuixViewStyler {
             if (isStatsSections) {
                 row.addView(
                     buildPillBtn(
-                        icon = MiuixStatsSectionDialogHelper.FinancialReportIcon,
+                        icon = TopBarIcon.Vector(MiuixStatsSectionDialogHelper.FinancialReportIcon),
                         desc = "财务体检报告",
                         marginEnd = gapPx,
                         onClick = { MiuixFinancialReportActivity.start(context) }
@@ -1417,7 +1438,11 @@ object MiuixViewStyler {
             }
             row.addView(
                 buildPillBtn(
-                    icon = if (isStatsSections) MiuixStatsSectionDialogHelper.StatsSectionsIcon else MiuixIcons.Regular.Filter,
+                    icon = if (isStatsSections) {
+                        TopBarIcon.Vector(MiuixStatsSectionDialogHelper.StatsSectionsIcon)
+                    } else {
+                        TopBarIcon.Symbol(MiuixIcons.Symbol.Filter)
+                    },
                     desc = if (isStatsSections) "统计板块管理" else "筛选",
                     marginEnd = if (quickRecordFab != null) gapPx else 0,
                     onClick = { filterView.performClick() }
@@ -1427,7 +1452,7 @@ object MiuixViewStyler {
         if (quickRecordFab != null) {
             row.addView(
                 buildPillBtn(
-                    icon = MiuixIcons.Regular.Add,
+                    icon = TopBarIcon.Symbol(MiuixIcons.Symbol.Add),
                     desc = "记一笔",
                     marginEnd = 0,
                     onClick = { quickRecordFab.performClick() },
@@ -1480,7 +1505,7 @@ object MiuixViewStyler {
             setContent {
                 BudgetMiuixTheme {
                     Icon(
-                        imageVector = MiuixIcons.Regular.Add,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.size(21.dp)

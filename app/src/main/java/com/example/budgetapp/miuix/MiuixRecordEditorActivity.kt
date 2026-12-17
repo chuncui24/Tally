@@ -82,9 +82,9 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.text.SimpleDateFormat
@@ -1012,7 +1012,7 @@ private fun MiuixRecordEditorScreen(
             item {
                 val dividerColor = MiuixTheme.colorScheme.dividerLine.copy(alpha = 0.55f)
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "日期与时间",
                         endActions = {
                             Text(
@@ -1052,7 +1052,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "所属账本",
                             items = selectableLedgers.map { ledger ->
                                 if (ledger.isAaMode) "${ledger.name} (AA)" else ledger.name
@@ -1082,7 +1082,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "关联资产账户",
                             items = selectableAssets.map { it.name },
                             selectedIndex = selectedAssetIndex.coerceIn(0, selectableAssets.lastIndex),
@@ -1096,7 +1096,7 @@ private fun MiuixRecordEditorScreen(
                             color = dividerColor
                         )
                         if (photoPath.isEmpty()) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "照片备注",
                                 endActions = {
                                     Text(
@@ -1173,7 +1173,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "不计入本月预算",
                             checked = excludeFromBudget,
                             onCheckedChange = { excludeFromBudget = it }
@@ -1187,7 +1187,7 @@ private fun MiuixRecordEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "标记为待报销",
                                 summary = "开启后可在待报销清单中集中跟进与一键核销",
                                 checked = markPendingReimburse,
@@ -1199,7 +1199,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "按月摊销",
                             summary = if (amortizeEnabled) {
                                 val m = (amortizeMonthsText.trim().toIntOrNull() ?: 12).coerceIn(2, 120)
@@ -1266,7 +1266,7 @@ private fun MiuixRecordEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "同步加入「我的大件」",
                                 summary = "自动创建大件卡片，实时追踪日均持有成本",
                                 checked = syncToBigItem,
@@ -1296,7 +1296,7 @@ private fun MiuixRecordEditorScreen(
                                     thickness = 0.5.dp,
                                     color = dividerColor
                                 )
-                                SuperArrow(
+                                ArrowPreference(
                                     title = "报销 / 退款抵扣",
                                     summary = if (existingTx.hasReimbursement()) {
                                         String.format(
@@ -1316,7 +1316,7 @@ private fun MiuixRecordEditorScreen(
                                     thickness = 0.5.dp,
                                     color = dividerColor
                                 )
-                                SuperArrow(
+                                ArrowPreference(
                                     title = "撤销报销 / 退款抵扣",
                                     summary = String.format(
                                         Locale.CHINA,

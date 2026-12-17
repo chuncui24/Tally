@@ -91,11 +91,12 @@ import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Community
-import top.yukonga.miuix.kmp.icon.extended.More
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Community
+import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.LocalDate
 import java.time.YearMonth
@@ -335,7 +336,7 @@ class MiuixRecordPage(
                 )
                 if (activeTakeoverAaLedger != null) {
                     MiuixTopBarCircleButton(
-                        imageVector = MiuixIcons.Regular.Community,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Community),
                         contentDescription = "进入AA账本「${activeTakeoverAaLedger.name}」",
                         onClick = {
                             HapticUtils.tap(hostView)
@@ -344,7 +345,7 @@ class MiuixRecordPage(
                     )
                 }
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                     contentDescription = "记一笔",
                     onClick = { quickRecord.accept(view) },
                     onLongClickLabel = "AI 记账",
@@ -352,7 +353,7 @@ class MiuixRecordPage(
                 )
                 if (showSettings) {
                     MiuixTopBarCircleButton(
-                        imageVector = MiuixIcons.Regular.More,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
                         contentDescription = "设置",
                         onClick = { activity.startActivity(Intent(activity, SettingsActivity::class.java)) }
                     )

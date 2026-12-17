@@ -60,7 +60,7 @@ import com.example.budgetapp.util.HapticUtils
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private fun copyToClipboard(context: Context, label: String, text: String, toastMsg: String = "已复制到剪贴板") {
@@ -468,7 +468,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "相关链接（点击复制）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "GitHub 项目地址",
                         summary = "https://github.com/cypressincloud/Tally",
                         onClick = {
@@ -480,7 +480,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                             )
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "123网盘辅助软件",
                         summary = "https://www.123pan.com/s/Ih5uVv-nYapd.html",
                         onClick = {
@@ -714,7 +714,7 @@ fun MiuixOpenSourceLicenseScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val items = remember {
         listOf(
-            MiuixLicenseItem("Miuix (compose-miuix-ui)", "Apache 2.0", "澎湃风格 Compose UI 组件与图标库（miuix-android / miuix-icons-android）", "https://github.com/compose-miuix-ui/miuix"),
+            MiuixLicenseItem("Miuix (compose-miuix-ui)", "Apache 2.0", "澎湃风格 Compose UI 组件与图标库（miuix-ui / miuix-preference / miuix-icons-symbol）", "https://github.com/compose-miuix-ui/miuix"),
             MiuixLicenseItem("Haze (chrisbanes/haze)", "Apache 2.0", "渐进式实时高斯模糊顶栏与毛玻璃效果引擎", "https://github.com/chrisbanes/haze"),
             MiuixLicenseItem("Jetpack Compose", "Apache 2.0", "Android 声明式 UI 框架、三态记账日历手势、年月视图转场与 Material Icons Extended", "https://developer.android.com/compose"),
             MiuixLicenseItem("Kotlin", "Apache 2.0", "Kotlin 编程语言与标准库支持", "https://kotlinlang.org/"),
@@ -754,7 +754,7 @@ fun MiuixOpenSourceLicenseScreen(onBack: () -> Unit) {
                 SmallTitle(text = "感谢以下开源项目（点击访问主页）")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     items.forEach { lib ->
-                        SuperArrow(
+                        ArrowPreference(
                             title = lib.name,
                             summary = "${lib.description}\n${lib.url}",
                             endActions = {
@@ -1144,7 +1144,7 @@ fun MiuixDonateScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "开源仓库")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = "GitHub 项目地址",
                         summary = "https://github.com/cypressincloud/Tally（点击复制）",
                         onClick = {

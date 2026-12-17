@@ -677,7 +677,7 @@ public class AiChatActivity extends AppCompatActivity {
 
                 // ================= 优先级 2：降级尝试 OCR + 文本模型 =================
                 if (aiConfig.isTextReady()) {
-                    OcrExtractResult ocrResult = ocrHelper.extract(bitmap);
+                    OcrExtractResult ocrResult = ocrHelper.extract(this, bitmap);
                     if (ocrResult.hasText()) {
                         runOnUiThread(() -> updateMessage(statusIndex, "OCR 已提取文字，正在重新生成账单..."));
                         List<TransactionDraft> drafts = aiClient.parseText(this, ocrResult.buildPrompt());
@@ -704,6 +704,10 @@ public class AiChatActivity extends AppCompatActivity {
                     });
                 }
             } catch (Exception e) {
+                if (e instanceof com.example.budgetapp.pack.FeaturePackManager.PackNotReadyException) {
+                    handleFeaturePackNotReady(statusIndex, "重新识别需要 OCR 组件，正在打开下载页面…");
+                    return;
+                }
                 runOnUiThread(() -> {
                     isRefreshing = false;
                     notifyRefreshStateChanged();
@@ -716,6 +720,19 @@ public class AiChatActivity extends AppCompatActivity {
         if (chatAdapter != null) {
             chatAdapter.notifyDataSetChanged();
         }
+    }
+
+    private void handleFeaturePackNotReady(int statusIndex, String message) {
+        runOnUiThread(() -> {
+            isRefreshing = false;
+            notifyRefreshStateChanged();
+            updateMessage(statusIndex, message);
+            com.example.budgetapp.pack.FeaturePackActivity.start(
+                    AiChatActivity.this,
+                    com.example.budgetapp.pack.FeaturePackManager.Pack.OCR,
+                    true
+            );
+        });
     }
 
     /**
@@ -820,7 +837,7 @@ public class AiChatActivity extends AppCompatActivity {
             if (aiConfig.isTextReady()) {
                 runOnUiThread(() -> updateMessage(statusIndex, "正在用 OCR 提取文字..."));
                 try {
-                    OcrExtractResult ocrResult = ocrHelper.extract(bitmap);
+                    OcrExtractResult ocrResult = ocrHelper.extract(this, bitmap);
                     if (ocrResult.hasText()) {
                         runOnUiThread(() -> updateMessage(statusIndex, "OCR 已提取文字，正在用文本模型生成账单..."));
                         List<TransactionDraft> drafts = aiClient.parseText(this, ocrResult.buildPrompt());
@@ -840,6 +857,10 @@ public class AiChatActivity extends AppCompatActivity {
                         });
                     }
                 } catch (Exception textError) {
+                    if (textError instanceof com.example.budgetapp.pack.FeaturePackManager.PackNotReadyException) {
+                        handleFeaturePackNotReady(statusIndex, "OCR 识别组件未下载，正在打开下载页面…");
+                        return;
+                    }
                     runOnUiThread(() -> {
                         isRefreshing = false;
                         notifyRefreshStateChanged();

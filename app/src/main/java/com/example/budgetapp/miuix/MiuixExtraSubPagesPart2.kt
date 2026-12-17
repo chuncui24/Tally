@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Fingerprint
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
+import top.yukonga.miuix.kmp.icon.symbol.Lock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.sp
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.database.Goal
 import com.example.budgetapp.database.Transaction
+import com.example.budgetapp.pack.FeaturePackActivity
+import com.example.budgetapp.pack.FeaturePackManager
 import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.vector.BgeEmbedder
 import com.example.budgetapp.vector.CategoryVectorStore
@@ -60,7 +62,7 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.LocalDate
@@ -118,23 +120,44 @@ fun MiuixVectorLearningScreen(
     var modelStatus by remember { mutableStateOf("正在检查模型...") }
     var storeInfo by remember { mutableStateOf("正在读取向量库...") }
     var showClearDialog by remember { mutableStateOf(false) }
+    var vectorPackReady by remember { mutableStateOf(FeaturePackManager.isInstalled(context, FeaturePackManager.Pack.VECTOR)) }
 
     LaunchedEffect(Unit) {
-        val embedder = BgeEmbedder.get(context)
-        if (embedder.isReady()) {
-            modelStatus = "已就绪 · ${VectorConfig.modelVersion(context)}"
-        } else {
-            modelStatus = "正在加载模型..."
+        while (true) {
+            val installed = FeaturePackManager.isInstalled(context, FeaturePackManager.Pack.VECTOR)
+            vectorPackReady = installed
+            if (!installed) {
+                val packStatus = FeaturePackManager.getStatus(context, FeaturePackManager.Pack.VECTOR)
+                modelStatus = when (packStatus.state) {
+                    FeaturePackManager.PackStatus.State.DOWNLOADING -> "向量模型组件下载中 ${packStatus.progress}%…"
+                    FeaturePackManager.PackStatus.State.VERIFYING -> "正在校验向量模型组件完整性…"
+                    FeaturePackManager.PackStatus.State.OFFLINE,
+                    FeaturePackManager.PackStatus.State.ERROR -> packStatus.message
+                    else -> "向量模型组件未下载，点击下方按钮下载或导入离线功能包"
+                }
+                delay(1000)
+                continue
+            }
+            val embedder = BgeEmbedder.get(context)
+            if (embedder.isReady()) {
+                modelStatus = "已就绪 · ${VectorConfig.modelVersion(context)}"
+                break
+            }
+            modelStatus = "向量模型组件已就绪，正在加载模型..."
             embedder.warmUpAsync()
-            repeat(15) {
-                delay(1500)
+            repeat(20) {
+                delay(1000)
                 if (embedder.isReady()) {
                     modelStatus = "已就绪 · ${VectorConfig.modelVersion(context)}"
-                    return@LaunchedEffect
+                    break
                 } else {
-                    modelStatus = "模型加载中，首次使用需解压约 23MB"
+                    modelStatus = "模型加载中，请稍候…"
                 }
             }
+            if (!embedder.isReady()) {
+                modelStatus = embedder.lastLoadError.ifBlank { "模型加载失败，请重新下载组件后重试" }
+            }
+            break
         }
     }
 
@@ -191,6 +214,21 @@ fun MiuixVectorLearningScreen(
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                         )
+                        if (!vectorPackReady) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            TextButton(
+                                text = "下载 / 导入向量组件",
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                                onClick = {
+                                    FeaturePackActivity.start(
+                                        context,
+                                        FeaturePackManager.Pack.VECTOR,
+                                        true
+                                    )
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
@@ -234,7 +272,7 @@ fun MiuixVectorLearningScreen(
 
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "预测二级分类",
                         summary = "开启后同时预测账单的细分类别",
                         checked = predictSub,
@@ -336,6 +374,7 @@ fun MiuixVectorLearningScreen(
                     ) {
                         TextButton(
                             text = "重建锚点",
+                            enabled = vectorPackReady && !isRunning,
                             onClick = {
                                 Toast.makeText(context, "正在重建锚点…", Toast.LENGTH_SHORT).show()
                                 BgeEmbedder.get(context).executor().execute {
@@ -707,7 +746,7 @@ fun MiuixAuthScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = MiuixIcons.Regular.Lock,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Lock),
                             contentDescription = "应用锁",
                             tint = MiuixTheme.colorScheme.primary,
                             modifier = Modifier.size(30.dp)
@@ -757,7 +796,7 @@ fun MiuixAuthScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Fingerprint,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.FingerprintFacePassword),
                                 contentDescription = "生物识别解锁",
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)

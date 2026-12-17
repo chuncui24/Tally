@@ -76,6 +76,46 @@
 
             <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#1F888888" android:layout_marginHorizontal="20dp"/>
 
+            <!-- 银行短信自动记账开关。规则依据：apk_analysis/work/base2_report.md R9/R26 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="20dp">
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="银行短信自动记账"
+                        android:textSize="16sp"
+                        android:textColor="?android:attr/textColorPrimary"/>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="读取银行短信并自动记账，需授予短信权限"
+                        android:textSize="12sp"
+                        android:textColor="#888888"
+                        android:layout_marginTop="4dp"/>
+                </LinearLayout>
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchSmsBill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:thumb="@drawable/switch_thumb_custom"
+                    app:track="@drawable/switch_track_custom"
+                    app:showText="false"
+                    app:thumbTint="@null"
+                    app:trackTint="@null"
+                    android:background="@null"/>
+            </LinearLayout>
+
+            <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#1F888888" android:layout_marginHorizontal="20dp"/>
+
 <!--            <LinearLayout-->
 <!--                android:layout_width="match_parent"-->
 <!--                android:layout_height="wrap_content"-->
@@ -452,6 +492,56 @@
                 android:id="@+id/rvKeywords"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"/>
+        </LinearLayout>
+    </androidx.cardview.widget.CardView>
+
+    <!-- 分类规则（AutoTag）入口。规则模型依据：base4_report.md B4-0f -->
+    <androidx.cardview.widget.CardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardCornerRadius="20dp"
+        app:cardElevation="0dp"
+        app:cardBackgroundColor="@color/white"
+        android:layout_marginBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:padding="20dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="分类规则"
+                    android:textSize="16sp"
+                    android:textColor="?android:attr/textColorPrimary"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="按关键词与金额区间自动归类"
+                    android:textSize="12sp"
+                    android:textColor="#888888"
+                    android:layout_marginTop="4dp"/>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnAutoTagSettings"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:text="管理"
+                android:textColor="@color/text_white"
+                android:textSize="12sp"
+                app:cornerRadius="16dp"
+                android:backgroundTint="?android:attr/colorPrimary"/>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 

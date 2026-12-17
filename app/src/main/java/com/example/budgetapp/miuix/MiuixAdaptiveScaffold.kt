@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.basic.TabRowColors
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -62,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -122,14 +124,15 @@ import androidx.compose.ui.text.TextStyle
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixBaseSmallTitle
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixBaseTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixBaseTextField
-import top.yukonga.miuix.kmp.extra.BottomSheetDefaults as MiuixBottomSheetDefaults
-import top.yukonga.miuix.kmp.extra.DialogDefaults as MiuixDialogDefaults
-import top.yukonga.miuix.kmp.extra.SuperBottomSheet as MiuixSuperBottomSheet
-import top.yukonga.miuix.kmp.extra.SuperDialog as MiuixSuperDialog
-import top.yukonga.miuix.kmp.extra.WindowBottomSheet as MiuixNativeWindowBottomSheet
-import top.yukonga.miuix.kmp.extra.WindowDialog as MiuixNativeWindowDialog
+import top.yukonga.miuix.kmp.basic.TextFieldDefaults
+import top.yukonga.miuix.kmp.layout.BottomSheetDefaults as MiuixBottomSheetDefaults
+import top.yukonga.miuix.kmp.layout.DialogDefaults as MiuixDialogDefaults
+import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet as MiuixOverlayBottomSheet
+import top.yukonga.miuix.kmp.overlay.OverlayDialog as MiuixOverlayDialog
+import top.yukonga.miuix.kmp.window.WindowBottomSheet as MiuixWindowBottomSheet
+import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val LocalMiuixTopBarBlurProgress = compositionLocalOf { 0f }
@@ -407,7 +410,7 @@ fun TextField(
         readOnly = readOnly,
         label = label,
         textStyle = resolvedTextStyle,
-        backgroundColor = Color.Transparent,
+        colors = TextFieldDefaults.textFieldColors(backgroundColor = Color.Transparent),
         singleLine = singleLine,
         maxLines = maxLines,
         minLines = minLines,
@@ -508,18 +511,59 @@ fun MiuixTopBarCircleButton(
     onLongClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
+    MiuixTopBarCircleButtonImpl(
+        icon = {
+            Icon(
+                imageVector = imageVector,
+                contentDescription = contentDescription,
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(MiuixTopBarActionIconSize)
+            )
+        },
+        onClick = onClick,
+        modifier = modifier,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick
+    )
+}
+
+@Composable
+fun MiuixTopBarCircleButton(
+    painter: Painter,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    MiuixTopBarCircleButtonImpl(
+        icon = {
+            Icon(
+                painter = painter,
+                contentDescription = contentDescription,
+                tint = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.size(MiuixTopBarActionIconSize)
+            )
+        },
+        onClick = onClick,
+        modifier = modifier,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick
+    )
+}
+
+@Composable
+private fun MiuixTopBarCircleButtonImpl(
+    icon: @Composable () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val isCustomBg = remember(context) { ThemeConfig.isMiuixCustomBgActive(context) }
     val progress = LocalMiuixTopBarBlurProgress.current
     val isDark = LocalMiuixTopBarIsDark.current || ThemeConfig.isMiuixEffectiveDark(context)
-    val icon: @Composable () -> Unit = {
-        Icon(
-            imageVector = imageVector,
-            contentDescription = contentDescription,
-            tint = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.size(MiuixTopBarActionIconSize)
-        )
-    }
     val button: @Composable () -> Unit = {
         if (onLongClick == null) {
             IconButton(onClick = onClick, modifier = Modifier.size(MiuixTopBarActionSize), content = icon)
@@ -847,7 +891,7 @@ fun MiuixAdaptiveScaffold(
                             navigationIcon = {
                                 MiuixTheme(colors = baseColors, textStyles = baseTextStyles) {
                                     MiuixTopBarCircleButton(
-                                        imageVector = MiuixIcons.Regular.ChevronBackward,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                                         contentDescription = "返回",
                                         onClick = onBack,
                                         modifier = Modifier.padding(start = MiuixTopBarActionEdgePadding)
@@ -1073,10 +1117,10 @@ fun WindowDialog(
                 dialogHost.setVisible(entryId, false)
             }
         }
-        // 在 MiuixAdaptiveScaffold 内使用原生 Miuix SuperDialog（挂载于 Scaffold 的 MiuixPopupHost）：
+        // 在 MiuixAdaptiveScaffold 内使用原生 Miuix OverlayDialog（挂载于 Scaffold 的 MiuixPopupHost）：
         // 1. 原生 HyperOS 底部大圆角悬浮（宽屏居中）+ 弹簧进退场动画 + 输入法自动避让
-        // 2. 弹窗内的 SuperDropdown 按 PopupHost 栈序叠在弹窗上方，绝不被遮挡
-        MiuixSuperDialog(
+        // 2. 弹窗内的 DropdownPreference 按 PopupHost 栈序叠在弹窗上方，绝不被遮挡
+        MiuixOverlayDialog(
             show = show,
             title = hostTitle,
             summary = hostSummary,
@@ -1089,7 +1133,7 @@ fun WindowDialog(
         return
     }
 
-    MiuixNativeWindowDialog(
+    MiuixWindowDialog(
         show = show,
         title = hostTitle,
         summary = hostSummary,
@@ -1104,7 +1148,7 @@ fun WindowDialog(
 /**
  * Package-level drop-in replacement for Miuix `WindowBottomSheet`:
  * - Custom wallpaper mode: real-time GPU Gaussian frosted glass (`miuixLiveGlass`) matching HyperOS.
- * - Default Miuix mode: native Miuix `SuperBottomSheet` (inside `MiuixAdaptiveScaffold`) or `WindowBottomSheet`.
+ * - Default Miuix mode: native Miuix `OverlayBottomSheet` (inside `MiuixAdaptiveScaffold`) or `WindowBottomSheet`.
  */
 @Composable
 fun WindowBottomSheet(
@@ -1205,7 +1249,7 @@ fun WindowBottomSheet(
                 dialogHost.setVisible(entryId, false)
             }
         }
-        MiuixSuperBottomSheet(
+        MiuixOverlayBottomSheet(
             show = show,
             title = hostTitle,
             startAction = hostStartAction,
@@ -1221,7 +1265,7 @@ fun WindowBottomSheet(
         return
     }
 
-    MiuixNativeWindowBottomSheet(
+    MiuixWindowBottomSheet(
         show = show,
         title = hostTitle,
         startAction = hostStartAction,

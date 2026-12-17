@@ -165,6 +165,63 @@ public class SettingsActivity extends AppCompatActivity {
             }
     );
 
+    // 通用表格账单导入 Launcher（列头关键词自动识别，复用 util/autotrack/TableBillParser）
+    // 列头关键词出处：apk_analysis/work/base3_report.md R8–R20
+    private final ActivityResultLauncher<String[]> importGenericCsvLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) {
+                    try {
+                        if (financeViewModel == null) return;
+
+                        BackupData data = BackupManager.importFromGenericCsv(this, uri, allAssets);
+                        int recordCount = 0;
+                        int assetCount = 0;
+
+                        List<AssetAccount> currentAssets = new ArrayList<>(allAssets);
+                        if (data.assets != null) {
+                            for (AssetAccount a : data.assets) {
+                                if (!isDuplicateAsset(a, currentAssets)) {
+                                    a.id = 0;
+                                    financeViewModel.addAsset(a);
+                                    currentAssets.add(a);
+                                    assetCount++;
+                                }
+                            }
+                        }
+
+                        if (data.expenseCategories != null) CategoryManager.saveExpenseCategories(this, data.expenseCategories);
+                        if (data.incomeCategories != null) CategoryManager.saveIncomeCategories(this, data.incomeCategories);
+                        if (data.subCategoryMap != null) {
+                            for (Map.Entry<String, List<String>> entry : data.subCategoryMap.entrySet()) {
+                                CategoryManager.saveSubCategories(this, entry.getKey(), entry.getValue());
+                            }
+                        }
+
+                        if (data.records != null) {
+                            for (Transaction t : data.records) {
+                                financeViewModel.addTransaction(t);
+                                recordCount++;
+                            }
+                        }
+
+                        if (recordCount == 0) {
+                            Toast.makeText(this, "未识别到可导入的账单，请确认表格含「金额」与「日期」列", Toast.LENGTH_LONG).show();
+                            return;
+                        }
+
+                        String msg = "成功导入 " + recordCount + " 条账单";
+                        if (assetCount > 0) msg += "\n创建了 " + assetCount + " 个新资产账户";
+                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        Toast.makeText(this, "表格导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }
+            }
+    );
+
     // 1. 定义咔皮记账导入 Launcher (与其它 Launcher 放在类的顶层)
     private final ActivityResultLauncher<String[]> importKapiLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
@@ -1080,6 +1137,9 @@ public class SettingsActivity extends AppCompatActivity {
             case "import_xiaoqing":
                 importXiaoqingLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
                 break;
+            case "import_generic_csv":
+                importGenericCsvLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
+                break;
             case "import_feiya":
                 importFeiyaLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
                 break;
@@ -1183,6 +1243,12 @@ public class SettingsActivity extends AppCompatActivity {
             importFeiyaLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
             dialog.dismiss();
         });
+
+        view.findViewById(R.id.tv_import_generic_csv).setOnClickListener(v -> {
+            importGenericCsvLauncher.launch(new String[]{"text/csv", "text/plain", "*/*"});
+            dialog.dismiss();
+        });
+
 
         view.findViewById(R.id.tv_import).setOnClickListener(v -> {
             importLauncher.launch(new String[]{"application/zip"});

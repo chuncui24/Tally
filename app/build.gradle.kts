@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
@@ -23,10 +22,17 @@ val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+val abiSplitsEnabled = providers.gradleProperty("abiSplits").orNull?.toBoolean() == true
+val featurePackBaseUrl = (providers.gradleProperty("featurePackBaseUrl").orNull
+    ?: "https://github.com/cypressincloud/Tally/releases/latest/download")
+    .trim()
+    .trimEnd('/')
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
 
 android {
     namespace = "com.example.budgetapp"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.budgetapp"
@@ -37,17 +43,20 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // ONNX Runtime 只保留真机常用 ABI，去掉 x86 可省约 15MB
+        // 只分发 arm64-v8a，移除 32 位及 x86 原生库。
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            if (!abiSplitsEnabled) {
+                abiFilters += "arm64-v8a"
+            }
         }
 
         buildConfigField("String", "DEFAULT_AA_SYNC_HOST", "\"$defaultAaSyncHost\"")
+        buildConfigField("String", "FEATURE_PACK_BASE_URL", "\"$featurePackBaseUrl\"")
     }
 
-    // .onnx 不能被 aapt 压缩，否则 ORT 需要先解压，启动更慢且占双份空间
+    // 只保留简体中文与英文依赖翻译，其余语言资源在打包时裁剪。
     androidResources {
-        noCompress += listOf("onnx")
+        localeFilters += listOf("zh-rCN", "en")
     }
 
     // 导出 Room schema，用于核对迁移 SQL 是否与实体定义一致
@@ -70,6 +79,21 @@ android {
         }
     }
 
+    splits {
+        abi {
+            isEnable = abiSplitsEnabled
+            reset()
+            include("arm64-v8a")
+            isUniversalApk = false
+        }
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
@@ -77,10 +101,40 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
+            )
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 压缩 .so 可显著减小下载体积；安装时由系统解压。
+            useLegacyPackaging = true
+            // 仅保留轻量占位库；真实 ONNX/OCR 原生库由按需下载包提供。
+            pickFirsts += setOf(
+                "lib/arm64-v8a/libonnxruntime.so",
+                "lib/arm64-v8a/libonnxruntime4j_jni.so",
+                "lib/arm64-v8a/libmlkit_google_ocr_pipeline.so"
+            )
+        }
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/DEPENDENCIES.txt",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/LICENSE.md",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/NOTICE.md",
+                "META-INF/INDEX.LIST",
+                "META-INF/maven/**",
+                "META-INF/*.kotlin_module",
+                "DebugProbesKt.bin"
             )
         }
     }
@@ -108,8 +162,6 @@ dependencies {
     val shizukuVersion = "13.1.5"
     implementation("dev.rikka.shizuku:api:$shizukuVersion")
     implementation("dev.rikka.shizuku:provider:$shizukuVersion")
-
-    implementation("androidx.work:work-runtime:2.8.1")
 
     // WorkManager (用于定期静默保活自愈检测)
     implementation("androidx.work:work-runtime:2.9.0")
@@ -143,8 +195,6 @@ dependencies {
 
     implementation("androidx.cardview:cardview:1.0.0")
 
-    implementation("com.google.android.material:material:1.12.0")
-
     implementation("androidx.documentfile:documentfile:1.0.1")
 
     implementation("org.apache.poi:poi-ooxml:5.2.3")
@@ -168,8 +218,8 @@ dependencies {
     // 11. Jetpack Compose & Miuix UI
     implementation(libs.activity.compose)
     implementation("androidx.compose.runtime:runtime-livedata:1.7.8")
-    implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation(libs.miuix)
+    implementation(libs.miuix.preference)
     implementation(libs.miuix.icons)
     implementation("dev.chrisbanes.haze:haze:1.5.2")
 

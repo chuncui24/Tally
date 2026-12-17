@@ -46,12 +46,11 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.text.TextStyle
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.symbol.ChevronBackward
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -89,9 +88,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.YearMonth
 import java.util.Calendar
@@ -149,7 +148,7 @@ internal fun MiuixDefaultPageScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "启动默认页面")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperDropdown(
+                    WindowDropdownPreference(
                         title = "打开应用时进入",
                         summary = pageLabels[selectedPage],
                         items = pageLabels,
@@ -165,7 +164,7 @@ internal fun MiuixDefaultPageScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "界面显示开关")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "明细模块快捷记账按钮",
                         summary = "在明细页面右下角显示快速记一笔按钮",
                         checked = showQuickButton,
@@ -479,14 +478,14 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(cardBg)
                     ) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "新手引导",
                             summary = "重新查看功能指南与快捷手势提示",
                             onClick = {
                                 MiuixOnboardingActivity.start(context, true)
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "用户须知",
                             summary = "功能说明与默认配置",
                             onClick = {
@@ -494,7 +493,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                     ?: context.startActivity(Intent(context, UserNoticeActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "AI 记账使用指南",
                             summary = "API 配置与使用技巧",
                             onClick = {
@@ -512,7 +511,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             .clip(RoundedCornerShape(20.dp))
                             .background(cardBg)
                     ) {
-                        SuperArrow(
+                        ArrowPreference(
                             title = "隐私政策",
                             summary = "本地存储与数据安全说明",
                             onClick = {
@@ -520,7 +519,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                     ?: context.startActivity(Intent(context, PrivacyPolicyActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "GitHub 开源地址",
                             summary = "github.com/cypressincloud/Tally",
                             onClick = {
@@ -533,7 +532,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                 }
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "开源许可",
                             summary = "Miuix、Room、MPAndroidChart 等",
                             onClick = {
@@ -541,7 +540,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                                     ?: context.startActivity(Intent(context, OpenSourceLicenseActivity::class.java))
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "赞赏与支持",
                             summary = "请开发者喝杯咖啡",
                             onClick = {
@@ -567,7 +566,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                         .size(44.dp)
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Regular.ChevronBackward,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronBackward),
                         contentDescription = "返回",
                         tint = backIconTint,
                         modifier = Modifier.size(26.dp)
@@ -655,7 +654,7 @@ internal fun MiuixPhotoBackupScreen(
             item {
                 SmallTitle(text = "照片存储配置")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用照片备注备份",
                         summary = "记账时附带的照片将自动保存到指定目录",
                         checked = enabled,
@@ -667,7 +666,7 @@ internal fun MiuixPhotoBackupScreen(
                             }
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "选择存储目录",
                         summary = pathText,
                         onClick = onPickFolder
@@ -734,12 +733,12 @@ internal fun MiuixSecurityScreen(
             item {
                 SmallTitle(text = "应用锁")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    ArrowPreference(
                         title = if (hasPassword) "修改应用密码" else "设置应用密码",
                         summary = if (hasPassword) "已设置密码保护" else "未设置密码",
                         onClick = { showPwdDialog.value = true }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "生物识别登录",
                         summary = if (hasPassword) "使用指纹或面容快速解锁" else "请先设置应用密码",
                         checked = biometricState.value && hasPassword,
@@ -882,7 +881,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "预算开关")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用预算模块",
                         summary = "在底栏显示预算页并跟踪月度支出",
                         checked = isBudgetEnabled,
@@ -891,7 +890,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean("is_budget_enabled", it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "启用分类详细预算",
                         summary = "按消费分类分别设定月度限额",
                         checked = isDetailedEnabled,
@@ -900,7 +899,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean("is_detailed_budget_enabled", it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "日历预算底色",
                         summary = "未超支显示绿色，超支显示红色",
                         checked = showBudgetDates,
@@ -909,7 +908,7 @@ internal fun MiuixBudgetManagementScreen(onBack: () -> Unit) {
                             prefs.edit().putBoolean(MonthlyBudget.KEY_RECORD_DATE_BACKGROUND, it).apply()
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "记账页显示预算卡片",
                         summary = "在农历下方显示所选日期的预算进度",
                         checked = showBudgetCard,
@@ -1102,7 +1101,7 @@ internal fun MiuixWebdavScreen(activity: ComponentActivity, onBack: () -> Unit) 
             item {
                 SmallTitle(text = "同步选项")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "自动同步",
                         summary = "记账或资产变动后静默上传到 WebDAV",
                         checked = autoSync,
@@ -1111,7 +1110,7 @@ internal fun MiuixWebdavScreen(activity: ComponentActivity, onBack: () -> Unit) 
                             prefs.edit().putBoolean("webdav_auto_sync", it).apply()
                         }
                     )
-                    SuperArrow(
+                    ArrowPreference(
                         title = "备份状态",
                         summary = lastBackupLabel,
                         onClick = {}

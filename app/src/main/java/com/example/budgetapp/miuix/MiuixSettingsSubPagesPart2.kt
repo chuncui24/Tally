@@ -31,11 +31,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
-import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Share
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,9 +71,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // =====================================================================
@@ -121,7 +122,7 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                 contentDescription = "新增规则",
                 onClick = {
                     if (assets.isEmpty()) {
@@ -149,7 +150,7 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
                 item {
                     SmallTitle(text = "常规设置")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "自动资产关联",
                             summary = "无障碍自动记账时根据关键字匹配对应账户",
                             checked = autoEnabled,
@@ -158,7 +159,7 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
                                 AutoAssetManager.setEnabled(context, it)
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "总资产显示所有类型",
                             summary = "统计总资产时包含理财与其他类型账户",
                             checked = showAllAssets,
@@ -167,7 +168,7 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
                                 displayPrefs.edit().putBoolean("show_all_assets_in_total", it).apply()
                             }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "资产分类设置",
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.AssetCategorySettings)
@@ -226,7 +227,7 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
                                             rules = AutoAssetManager.getRules(context)
                                         }) {
                                             Icon(
-                                                MiuixIcons.Regular.Delete,
+                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                                                 contentDescription = "删除",
                                                 tint = MiuixTheme.colorScheme.error
                                             )
@@ -262,13 +263,13 @@ internal fun MiuixAutoAssetScreen(onBack: () -> Unit) {
                 if (assets.isNotEmpty() && supportedApps.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                            SuperDropdown(
+                            WindowDropdownPreference(
                                 title = "来源应用",
                                 items = supportedApps.map { it.value },
                                 selectedIndex = selectedAppIdx.coerceIn(0, supportedApps.lastIndex),
                                 onSelectedIndexChange = { selectedAppIdx = it }
                             )
-                            SuperDropdown(
+                            WindowDropdownPreference(
                                 title = "目标账户",
                                 items = assets.map { it.name },
                                 selectedIndex = selectedAssetIdx.coerceIn(0, assets.lastIndex),
@@ -377,7 +378,7 @@ internal fun MiuixCurrencySettingsScreen(onBack: () -> Unit) {
                 item {
                     SmallTitle(text = "多币种开关")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "启用多币种支持",
                             summary = "记账和资产账户可自由选择不同货币单位",
                             checked = enableCurrency,
@@ -386,7 +387,7 @@ internal fun MiuixCurrencySettingsScreen(onBack: () -> Unit) {
                                 prefs.edit().putBoolean("enable_currency", it).apply()
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "统一货币汇总模式",
                             summary = "总资产与跨币种转账将按汇率自动换算",
                             checked = singleCurrency,
@@ -405,7 +406,7 @@ internal fun MiuixCurrencySettingsScreen(onBack: () -> Unit) {
                     item {
                         SmallTitle(text = "默认货币")
                         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "当前默认货币",
                                 summary = "$defaultCode ($defaultSymbol)",
                                 onClick = { showPicker = true }
@@ -520,7 +521,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Add,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                 contentDescription = "添加分类",
                 onClick = { showAddDialog = true },
                 modifier = Modifier.padding(end = 14.dp)
@@ -541,7 +542,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                 item {
                     SmallTitle(text = "分类选项")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "预设分类",
                             summary = if (presetController.presetEnabled) {
                                 "已启用标准预设分类，关闭可还原原有分类与账单"
@@ -551,7 +552,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                             checked = presetController.presetEnabled,
                             onCheckedChange = { presetController.onToggleRequested(it) }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "启用二级分类",
                             summary = "点击一级分类后可继续细分二级分类",
                             checked = subCatEnabled,
@@ -560,7 +561,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                                 CategoryManager.setSubCategoryEnabled(context, it)
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "启用详细分类展示",
                             summary = "在统计与明细中展示更细粒度的分类信息",
                             checked = detailedEnabled,
@@ -569,7 +570,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                                 CategoryManager.setDetailedCategoryEnabled(context, it)
                             }
                         )
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "关闭「自定义」分类",
                             summary = "隐藏记账时的「自定义」入口，仅使用预设或已添加的分类",
                             checked = hideCustomCat,
@@ -798,7 +799,11 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                                 editingCategory = null
                                 Toast.makeText(context, "已删除分类 $targetCat", Toast.LENGTH_SHORT).show()
                             }) {
-                                Icon(MiuixIcons.Regular.Delete, contentDescription = "删除", tint = MiuixTheme.colorScheme.error)
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                    contentDescription = "删除",
+                                    tint = MiuixTheme.colorScheme.error
+                                )
                             }
                             TextButton(text = "取消", onClick = { editingCategory = null }, modifier = Modifier.weight(1f))
                             TextButton(
@@ -914,7 +919,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
         onBack = onBack,
         actions = {
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Copy,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                 contentDescription = "复制日志",
                 onClick = {
                     com.example.budgetapp.util.HapticUtils.tap(hostView)
@@ -932,7 +937,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                 modifier = Modifier.padding(end = 6.dp)
             )
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Share,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Share),
                 contentDescription = "分享日志",
                 onClick = {
                     com.example.budgetapp.util.HapticUtils.tap(hostView)
@@ -952,7 +957,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                 modifier = Modifier.padding(end = 6.dp)
             )
             MiuixTopBarCircleButton(
-                imageVector = MiuixIcons.Regular.Delete,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                 contentDescription = "清空日志",
                 onClick = {
                     com.example.budgetapp.util.HapticUtils.confirm(hostView)
@@ -979,7 +984,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
         ) {
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "应用运行日志",
                         summary = "自动记录项目自身运行日志与崩溃堆栈",
                         checked = appLogEnabled,
@@ -989,7 +994,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                             AutoTrackLogManager.setAppLogEnabled(activity, it)
                         }
                     )
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "无障碍文本抓取",
                         summary = "记录无障碍服务捕获的外部界面文本以便排查规则",
                         checked = a11yCaptureEnabled,
@@ -999,7 +1004,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                             AutoTrackLogManager.setLogEnabled(activity, it)
                         }
                     )
-                    SuperDropdown(
+                    WindowDropdownPreference(
                         title = "按模块筛选",
                         items = modules,
                         selectedIndex = selectedModuleIndex,
@@ -1010,7 +1015,7 @@ internal fun MiuixAutoTrackLogScreen(activity: ComponentActivity, onBack: () -> 
                         }
                     )
                     if (showPkgFilter) {
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "按应用筛选",
                             items = appLabels,
                             selectedIndex = safePkgIndex,

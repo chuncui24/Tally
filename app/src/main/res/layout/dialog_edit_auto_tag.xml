@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="关键词（账单文本包含即命中）"
+        android:textSize="13sp"
+        android:textColor="#888888"/>
+
+    <EditText
+        android:id="@+id/et_tag_keyword"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="例如：益禾堂"
+        android:inputType="text"
+        android:textSize="15sp"
+        android:layout_marginBottom="12dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="金额下限（元，可留空）"
+        android:textSize="13sp"
+        android:textColor="#888888"/>
+
+    <EditText
+        android:id="@+id/et_tag_min"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="0"
+        android:inputType="numberDecimal"
+        android:textSize="15sp"
+        android:layout_marginBottom="12dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="金额上限（元，可留空表示不限）"
+        android:textSize="13sp"
+        android:textColor="#888888"/>
+
+    <EditText
+        android:id="@+id/et_tag_max"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="不限"
+        android:inputType="numberDecimal"
+        android:textSize="15sp"
+        android:layout_marginBottom="12dp"/>
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="命中后归入的分类"
+        android:textSize="13sp"
+        android:textColor="#888888"/>
+
+    <EditText
+        android:id="@+id/et_tag_category"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="例如：餐饮"
+        android:inputType="text"
+        android:textSize="15sp"/>
+</LinearLayout>

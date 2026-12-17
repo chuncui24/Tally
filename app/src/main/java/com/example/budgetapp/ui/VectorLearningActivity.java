@@ -84,6 +84,19 @@ public class VectorLearningActivity extends AppCompatActivity implements VectorL
                     new com.example.budgetapp.miuix.MiuixVectorLearningCallbacks() {
                         @Override
                         public void onStartLearning(boolean useCsv) {
+                            if (!com.example.budgetapp.pack.FeaturePackManager.isInstalled(
+                                    VectorLearningActivity.this,
+                                    com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR)) {
+                                Toast.makeText(VectorLearningActivity.this,
+                                        "向量模型组件未下载，正在打开下载页面…",
+                                        Toast.LENGTH_SHORT).show();
+                                com.example.budgetapp.pack.FeaturePackActivity.start(
+                                        VectorLearningActivity.this,
+                                        com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR,
+                                        true
+                                );
+                                return;
+                            }
                             if (VectorLearningPipeline.isRunning()) {
                                 Toast.makeText(VectorLearningActivity.this, "已有学习任务在进行中", Toast.LENGTH_SHORT).show();
                                 return;
@@ -237,6 +250,13 @@ public class VectorLearningActivity extends AppCompatActivity implements VectorL
     }
 
     private void startLearning() {
+        if (!com.example.budgetapp.pack.FeaturePackManager.isInstalled(
+                this, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR)) {
+            Toast.makeText(this, "向量模型组件未下载，正在打开下载页面…", Toast.LENGTH_SHORT).show();
+            com.example.budgetapp.pack.FeaturePackActivity.start(
+                    this, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR, true);
+            return;
+        }
         if (VectorLearningPipeline.isRunning()) {
             Toast.makeText(this, "已有学习任务在进行中", Toast.LENGTH_SHORT).show();
             return;
@@ -263,6 +283,13 @@ public class VectorLearningActivity extends AppCompatActivity implements VectorL
     }
 
     private void rebuildAnchors() {
+        if (!com.example.budgetapp.pack.FeaturePackManager.isInstalled(
+                this, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR)) {
+            Toast.makeText(this, "请先下载向量模型组件", Toast.LENGTH_SHORT).show();
+            com.example.budgetapp.pack.FeaturePackActivity.start(
+                    this, com.example.budgetapp.pack.FeaturePackManager.Pack.VECTOR, true);
+            return;
+        }
         Toast.makeText(this, "正在重建锚点…", Toast.LENGTH_SHORT).show();
         BgeEmbedder.get(this).executor().execute(() -> {
             CategoryVectorStore.get(this).rebuildAnchors(this);

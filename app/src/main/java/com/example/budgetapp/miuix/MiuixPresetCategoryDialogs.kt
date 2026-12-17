@@ -46,7 +46,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -311,7 +311,7 @@ internal fun MiuixPresetCategoryDialogs(
                 )
                 if (guideInfo.aiReady) {
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "同时细化模糊分类账单",
                             summary = "对「购物/收入/转账」等宽泛旧分类中有明确商户名的账单进一步细分",
                             checked = controller.refineAmbiguous,

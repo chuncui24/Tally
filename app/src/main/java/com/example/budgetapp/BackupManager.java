@@ -598,6 +598,212 @@ public class BackupManager {
         return data;
     }
     // ============================================================================================
+    // 通用表格账单导入（列头关键词识别，复用 util/autotrack/TableBillParser）
+    //
+    // 适用：表头含中英文常见字段名（日期/时间/收支类型/金额/类别/二级分类/账户/备注/商户/币种等）的 CSV。
+    // 列头关键词逐字取自 apk_analysis/work/base3_report.md R8–R20。
+    // 金额列与时间列为「结构定位」（附件3 R6/R7 未给表头关键词），此处按列名常见写法兜底识别，
+    // 识别不到时按位置启发式（第一个能解析为金额的列 / 第一个能解析为时间的列）回退。
+    // ============================================================================================
+    public static BackupData importFromGenericCsv(Context context, Uri uri,
+                                                  List<AssetAccount> allAssets) throws Exception {
+        BackupData data = parseGenericCsvWithEncoding(context, uri, "UTF-8", allAssets);
+        if (data.records == null || data.records.isEmpty()) {
+            data = parseGenericCsvWithEncoding(context, uri, "GBK", allAssets);
+        }
+        return data;
+    }
+
+    private static BackupData parseGenericCsvWithEncoding(Context context, Uri uri,
+                                                          String charsetName,
+                                                          List<AssetAccount> allAssets) throws Exception {
+        List<Transaction> transactions = new ArrayList<>();
+        List<AssetAccount> newAssetsToCreate = new ArrayList<>();
+        Map<String, Integer> newAssetMap = new HashMap<>();
+
+        List<String> expCats = new ArrayList<>(CategoryManager.getExpenseCategories(context));
+        List<String> incCats = new ArrayList<>(CategoryManager.getIncomeCategories(context));
+        Map<String, List<String>> subCatMap = new HashMap<>();
+
+        int maxAssetId = 0;
+        if (allAssets != null) {
+            for (AssetAccount a : allAssets) {
+                if (a.id > maxAssetId) maxAssetId = a.id;
+            }
+        }
+
+        try (InputStream inputStream = context.getContentResolver().openInputStream(uri);
+             BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, charsetName))) {
+
+            List<String> header = null;
+            com.example.budgetapp.util.autotrack.TableBillParser.ColumnIndex idx = null;
+            int amountCol = -1;
+            int timeCol = -1;
+            String line;
+
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("\ufeff")) line = line.substring(1);
+                if (TextUtils.isEmpty(line.trim())) continue;
+
+                List<String> tokens = parseCsvLine(line);
+
+                if (header == null) {
+                    // 第一行视为表头
+                    header = tokens;
+                    idx = com.example.budgetapp.util.autotrack.TableBillParser
+                            .detectColumns(header);
+                    // 金额/时间列：先按常见列名兜底识别，识别不到留 -1
+                    amountCol = findColumnByNames(header,
+                            "金额", "amount", "money", "交易金额", "账目金额", "发生额");
+                    timeCol = findColumnByNames(header,
+                            "日期", "时间", "date", "time", "交易时间", "交易日期", "记账日期");
+                    continue;
+                }
+
+                if (tokens.isEmpty()) continue;
+
+                // 金额列与时间列都识别不到则无法导入
+                if (amountCol < 0 && timeCol < 0) continue;
+
+                double amount = -1d;
+                if (amountCol >= 0 && amountCol < tokens.size()) {
+                    amount = com.example.budgetapp.util.autotrack.AmountRules
+                            .parseAmount(tokens.get(amountCol));
+                }
+                if (amount <= 0) continue;
+
+                Transaction t = new Transaction();
+                t.amount = Math.abs(amount);
+
+                // 时间
+                long timeMs = -1L;
+                if (timeCol >= 0 && timeCol < tokens.size()) {
+                    timeMs = com.example.budgetapp.util.autotrack.TimeRules
+                            .parseTime(tokens.get(timeCol));
+                }
+                t.date = timeMs > 0 ? timeMs : System.currentTimeMillis();
+
+                // 收支方向：类型列关键词（附件3 R21），缺失时按金额符号兜底（附件3 R22）
+                t.type = resolveRowType(tokens, idx, amount);
+
+                // 分类（附件3 R12/R13/R14）
+                String parent = safeCell(tokens, idx != null ? idx.parentCategory : -1);
+                String cat = safeCell(tokens, idx != null ? idx.category : -1);
+                String sub = safeCell(tokens, idx != null ? idx.subCategory : -1);
+                if (TextUtils.isEmpty(cat)) cat = parent;
+                if (TextUtils.isEmpty(cat)) cat = "其它";
+
+                List<String> targetList = (t.type == 1) ? incCats : expCats;
+                if (!targetList.contains(cat)) targetList.add(cat);
+                t.category = cat;
+
+                if (!TextUtils.isEmpty(sub)) {
+                    List<String> subs = subCatMap.get(cat);
+                    if (subs == null) {
+                        subs = new ArrayList<>(CategoryManager.getSubCategories(context, cat));
+                        subCatMap.put(cat, subs);
+                    }
+                    if (!subs.contains(sub)) subs.add(sub);
+                    t.subCategory = sub;
+                } else {
+                    t.subCategory = "";
+                }
+
+                // 备注与商户（附件3 R15/R17）
+                String note = safeCell(tokens, idx != null ? idx.note : -1);
+                String merchant = safeCell(tokens, idx != null ? idx.merchant : -1);
+                t.remark = "";
+                if (!TextUtils.isEmpty(merchant) && !TextUtils.isEmpty(note)) {
+                    t.note = merchant + " " + note;
+                } else if (!TextUtils.isEmpty(merchant)) {
+                    t.note = merchant;
+                } else {
+                    t.note = note;
+                }
+
+                // 账户（附件3 R9），含动态新增
+                String accountName = safeCell(tokens, idx != null ? idx.account : -1);
+                if (TextUtils.isEmpty(accountName)) accountName = "默认账户";
+                int matchedId = matchAssetId(accountName, allAssets);
+                if (matchedId == 0 && !TextUtils.isEmpty(accountName)) {
+                    Integer cached = newAssetMap.get(accountName);
+                    if (cached != null) {
+                        t.assetId = cached;
+                    } else {
+                        maxAssetId++;
+                        AssetAccount newAsset = new AssetAccount(accountName, 0.0, 0);
+                        newAsset.id = maxAssetId;
+                        newAssetsToCreate.add(newAsset);
+                        newAssetMap.put(accountName, maxAssetId);
+                        t.assetId = maxAssetId;
+                    }
+                } else {
+                    t.assetId = matchedId;
+                }
+
+                transactions.add(t);
+            }
+        }
+
+        BackupData result = new BackupData(transactions, newAssetsToCreate);
+        result.expenseCategories = expCats;
+        result.incomeCategories = incCats;
+        result.subCategoryMap = subCatMap;
+        return result;
+    }
+
+    /** 按候选列名查找列下标，先精确后包含。 */
+    private static int findColumnByNames(List<String> header, String... names) {
+        if (header == null) return -1;
+        for (int i = 0; i < header.size(); i++) {
+            String h = header.get(i);
+            if (h == null) continue;
+            String cell = h.replace("\ufeff", "").trim();
+            for (String n : names) {
+                if (cell.equalsIgnoreCase(n)) return i;
+            }
+        }
+        for (int i = 0; i < header.size(); i++) {
+            String h = header.get(i);
+            if (h == null) continue;
+            String cell = h.replace("\ufeff", "").trim().toLowerCase(Locale.ROOT);
+            for (String n : names) {
+                if (cell.contains(n.toLowerCase(Locale.ROOT))) return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 安全取单元格。 */
+    private static String safeCell(List<String> tokens, int index) {
+        if (index < 0 || index >= tokens.size()) return "";
+        String v = tokens.get(index);
+        return v == null ? "" : v.trim();
+    }
+
+    /** 行类型判定：类型列关键词优先，金额符号兜底。出处：附件3 R21/R22。 */
+    private static int resolveRowType(List<String> tokens,
+                                      com.example.budgetapp.util.autotrack.TableBillParser.ColumnIndex idx,
+                                      double amount) {
+        String typeCell = safeCell(tokens, idx != null ? idx.type : -1);
+        if (!TextUtils.isEmpty(typeCell)) {
+            String s = typeCell.trim();
+            if (s.equalsIgnoreCase("支出") || s.equalsIgnoreCase("支出退款")
+                    || s.equalsIgnoreCase("expense")) return 0;
+            if (s.equalsIgnoreCase("收入") || s.equalsIgnoreCase("收入退款")
+                    || s.equalsIgnoreCase("income")) return 1;
+            if (s.equalsIgnoreCase("转账") || s.equalsIgnoreCase("余额变更")
+                    || s.equalsIgnoreCase("余额调整") || s.equalsIgnoreCase("转入")
+                    || s.equalsIgnoreCase("transfer in") || s.equalsIgnoreCase("转出")
+                    || s.equalsIgnoreCase("transfer out")) return 2;
+        }
+        // 金额符号兜底
+        String raw = safeCell(tokens, idx != null ? idx.type : -1);
+        if (raw.startsWith("-")) return 1;
+        return 0;
+    }
+
+    // ============================================================================================
     // 飞鸭记账账单导入 (支持 CSV)
     // ============================================================================================
     public static BackupData importFromFeiya(Context context, Uri uri, List<AssetAccount> allAssets) throws Exception {

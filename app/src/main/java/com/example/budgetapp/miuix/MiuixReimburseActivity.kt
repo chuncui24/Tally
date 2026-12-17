@@ -51,8 +51,8 @@ import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -552,7 +552,7 @@ fun MiuixReimburseActionDialog(
                 }
             }
 
-            SuperDropdown(
+            WindowDropdownPreference(
                 title = "入账资产",
                 summary = "选择回款进入的账户（信用卡将自动抵减待还）",
                 items = assetLabels,
@@ -560,7 +560,7 @@ fun MiuixReimburseActionDialog(
                 onSelectedIndexChange = { selectedAssetIdx = it }
             )
 
-            SuperArrow(
+            ArrowPreference(
                 title = "到账日期",
                 summary = dateFmt.format(Date(selectedTime)),
                 onClick = {

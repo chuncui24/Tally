@@ -128,7 +128,24 @@ public class SelectToSpeakService extends AccessibilityService {
             "com.jingdong.app.mall",             // 京东
             "com.aliyun.tongyi",                 // 通义千问
             "com.unionpay",                      // 云闪付
-            "com.ss.android.ugc.lifeservices"    // 抖省省
+            "com.ss.android.ugc.lifeservices",   // 抖省省
+            // ===== 以下为自动记账规则落地新增的渠道（见 util/autotrack/ChannelRegistry）=====
+            "com.jd.jrapp",                      // 京东金融
+            "com.sankuai.meituan",               // 美团
+            "com.dianping.v1",                   // 大众点评
+            "com.taobao.taobao",                 // 淘宝
+            "com.tmall.wireless",                // 天猫
+            "com.alibaba.wireless",              // 阿里巴巴
+            "com.taobao.idlefish",               // 闲鱼
+            "me.ele",                            // 饿了么
+            "com.wudaokou.hippo",                // 盒马
+            "com.kuaishou",                      // 快手
+            "com.yxcorp.gifshow",                // 快手（旧包名）
+            "com.xingin.xhs",                    // 小红书
+            "com.huawei.wallet",                 // 华为支付
+            "com.ccb",                           // 建行生活
+            "cn.gov.pbc.dcep",                   // 数字人民币
+            "com.mybank.android.phone"           // 网商银行
     ));
 
     // 内部类，用于同时记录数值和识别到的符号
@@ -185,6 +202,11 @@ public class SelectToSpeakService extends AccessibilityService {
 //                    // if (handleAlipaySpecificPage(rootNode)) return;
 //                }
 //                // ============================
+
+                // ======= 统一规则管道 =======
+                // 注意：这里【不能】放在旧分支之前，否则会遮蔽微信/支付宝等 7 条已有优化分支
+                //（旧分支含商户名提取与 showConfirmWindow 确认弹窗）。
+                // 统一管道改为在旧分支全部未命中后、scanAndAnalyze 之前执行，见下方。
 
                 // ======= 支付宝专属逻辑 =======
                 if ("com.eg.android.AlipayGphone".equals(packageName)) {
@@ -282,6 +304,12 @@ public class SelectToSpeakService extends AccessibilityService {
                 }
                 // ============================
 
+                // ======= 统一规则管道 =======
+                // 只在旧分支全部未命中后执行，避免遮蔽已有优化（见上方说明）。
+                // 依据：apk_analysis/自动记账规则汇总报告.md 第三节「触发→路由→解析→决策→落库」。
+                // 渠道规则逐字取自四份反编译报告的「已确认」项，见 util/autotrack/ChannelRegistry。
+                if (tryUnifiedPipeline(rootNode, packageName)) return;
+
                 scanAndAnalyze(rootNode, packageName);
             } catch (Exception e) {
                 Log.e(TAG, "Scan error", e);
@@ -368,7 +396,9 @@ public class SelectToSpeakService extends AccessibilityService {
 
         // 🌟 3. 如果【没有开启】日志功能，则执行严格的包名白名单拦截（省电、防误杀）
         if (!isLogEnabled) {
-            boolean isTargetApp = TARGET_PACKAGES.contains(packageName) || packageName.contains("meituan");
+            boolean isTargetApp = TARGET_PACKAGES.contains(packageName)
+                    || packageName.contains("meituan")
+                    || isTargetAppForPackage(packageName);
             if (!isTargetApp) {
                 return; // 既不在白名单，也没开日志，直接抛弃事件！
             }
@@ -398,11 +428,127 @@ public class SelectToSpeakService extends AccessibilityService {
             com.example.budgetapp.ui.AutoTrackConfirmState.getInstance().clear();
         }
 
+        // 记录本事件的窗口类名，供统一管道做 Activity 级路由
+        // （AccessibilityNodeInfo 不暴露 Activity 名，只能从事件里取，见改动清单 V8）
+        try {
+            CharSequence cls = event.getClassName();
+            if (cls != null) {
+                lastScanClassName = cls.toString();
+            }
+        } catch (Exception ignored) {
+            // 取不到类名时保留上一次的值
+        }
+
         if (!scanPending) {
             scanPending = true;
             handler.postDelayed(scanRunnable, 150);
         }
     }
+
+    // ==================== 统一规则管道 ====================
+
+    /**
+     * 判断包名是否属于新渠道表（{@link com.example.budgetapp.util.autotrack.ChannelRegistry}）覆盖的应用。
+     *
+     * <p>用于放宽 onAccessibilityEvent 的白名单拦截，使新增渠道在不开启日志时也能收到事件。
+     * 规则出处：各渠道包名原串见 base1_report.md R7 与 base4_report.md R2–R15。</p>
+     */
+    private static boolean isTargetAppForPackage(String packageName) {
+        if (packageName == null || packageName.isEmpty()) return false;
+        return com.example.budgetapp.util.autotrack.ChannelRegistry.isRegisteredPackage(packageName);
+    }
+
+    /**
+     * 最近一次无障碍事件的窗口类名（Activity）。
+     *
+     * <p>用于统一管道的 Activity 级路由：同一包名下注册了多个渠道时（如京东商城 / 京东金融），
+     * 需要按 Activity 门控择一。AccessibilityNodeInfo 不暴露 Activity 名，
+     * 只能从 {@link AccessibilityEvent#getClassName()} 取得。</p>
+     *
+     * <p>验证依据：改动清单 V8。</p>
+     */
+    private String lastScanClassName = "";
+
+    /** 统一管道的重复账单判定窗口（毫秒）。出处：附件2 base2_report.md B2-13「1 分钟以内」。 */
+    private static final long AUTO_TRACK_DUPLICATE_WINDOW_MS =
+            com.example.budgetapp.util.autotrack.DecisionEngine.DUPLICATE_WINDOW_MS;
+
+    /** 上一条自动记账的金额与时间，用于重复账单判定。 */
+    private double lastAutoAmount = -1d;
+    private long lastAutoTime = 0L;
+
+    /**
+     * 统一规则管道：触发 → 路由 → 解析 → 决策 → 落库。
+     *
+     * <p>命中并完成记账返回 true，未命中返回 false 交由原有逻辑兜底。</p>
+     *
+     * <p>规则依据：apk_analysis/自动记账规则汇总报告.md 第三节；
+     * 渠道规则见 util/autotrack/ChannelRegistry（逐字取自四份反编译报告的「已确认」项）。</p>
+     */
+    private boolean tryUnifiedPipeline(AccessibilityNodeInfo rootNode, String packageName) {
+        if (rootNode == null || packageName == null || packageName.isEmpty()) return false;
+
+        // 1. 路由：按包名 + Activity 类名选出渠道规则（V8：改为从事件取类名，不再只靠包名）
+        com.example.budgetapp.util.autotrack.ChannelRule channel =
+                com.example.budgetapp.util.autotrack.ChannelRouter.route(packageName, lastScanClassName);
+        if (channel == null) return false;
+
+        // 2. 采集节点文本（含 contentDescription），并按 OCR 清洗规则归一
+        //    同时保留行列表，供「标签 → 值」配对提取真实商户名/账户名
+        java.util.List<String> rawLines = com.example.budgetapp.util.autotrack.NodeTextCollector
+                .collect(rootNode);
+        String text = com.example.budgetapp.util.autotrack.NodeTextCollector
+                .collectCleaned(this, rootNode);
+        if (text == null || text.isEmpty()) return false;
+
+        // 3. 解析：状态词判方向、金额、商户、时间（带 Context 以启用 TimeExp 全量正则兜底）
+        //    传 lines 以启用「标签 → 值」配对（附件4 各 action 类的核心提取方式）
+        com.example.budgetapp.util.autotrack.ParsedBill bill =
+                com.example.budgetapp.util.autotrack.ParsedBill.Parser.parse(this, channel, text, rawLines);
+        if (!bill.isValid()) return false;
+
+        // 4. 决策：分类、账户、重复账单
+        com.example.budgetapp.util.autotrack.DecisionEngine.Decision decision =
+                com.example.budgetapp.util.autotrack.DecisionEngine.decide(this, bill,
+                        System.currentTimeMillis());
+
+        // 4.1 重复账单检查：金额相同 + 时间相近（1 分钟内）
+        if (com.example.budgetapp.util.autotrack.DecisionEngine.isDuplicate(
+                decision.amount, decision.time, lastAutoAmount, lastAutoTime)) {
+            Log.d(TAG, "统一管道：重复账单已跳过 " + decision.amount);
+            if (com.example.budgetapp.util.AutoTrackLogManager.isLogEnabled(this)) {
+                com.example.budgetapp.util.AutoTrackLogManager.addLog(packageName,
+                        "统一管道：重复账单已跳过 " + decision.amount);
+            }
+            return true;
+        }
+
+        // 5. 落库：复用既有 showConfirmWindow（与旧分支一致：弹窗确认 + 向量分类预测），
+        //    不绕过用户确认。账户优先取标签配对结果，其次决策层结果。
+        String note = decision.merchant != null && !decision.merchant.isEmpty()
+                ? decision.merchant : getAppNameReadable(packageName);
+        int assetId = decision.assetId;
+        if ((assetId <= 0) && bill.account != null && !bill.account.isEmpty()) {
+            assetId = AutoAssetManager.matchAsset(this, packageName, bill.account);
+        }
+        final int finalAssetId = assetId;
+        handler.post(() -> showConfirmWindow(decision.amount, decision.type, decision.category,
+                note, finalAssetId, "¥", decision.time));
+
+        lastAutoAmount = decision.amount;
+        lastAutoTime = decision.time;
+
+        if (com.example.budgetapp.util.AutoTrackLogManager.isLogEnabled(this)) {
+            com.example.budgetapp.util.AutoTrackLogManager.addLog(packageName,
+                    "统一管道记账：" + decision.amount + " 元 / "
+                            + (decision.type == 1 ? "收入" : "支出") + " / "
+                            + decision.category + " / " + decision.merchant
+                            + (bill.account.isEmpty() ? "" : " / 账户:" + bill.account));
+        }
+        return true;
+    }
+
+    // ======================================================
 
     private void scanAndAnalyze(AccessibilityNodeInfo node, String currentPackageName) {
         if (node == null) return;

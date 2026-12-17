@@ -55,13 +55,14 @@ import com.example.budgetapp.database.Transaction
 import com.example.budgetapp.util.AssetIconHelper
 import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -194,7 +195,7 @@ private fun MiuixDateDetailScreen(
                     )
                 }
                 MiuixTopBarCircleButton(
-                    imageVector = MiuixIcons.Regular.Add,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                     contentDescription = "记一笔",
                     onClick = {
                         com.example.budgetapp.util.HapticUtils.tap(hostView)

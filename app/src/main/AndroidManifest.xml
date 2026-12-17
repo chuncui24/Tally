@@ -17,6 +17,11 @@
 
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- 银行短信自动记账通道所需的短信权限（默认关闭，需用户在设置中开启）。
+         依据：apk_analysis/work/base2_report.md R9（SMS_RECEIVED 广播）与 R26（机型权限适配）。 -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -366,6 +371,32 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- 银行短信自动记账通道（默认关闭，需用户在设置中开启并授予短信权限）。
+             规则依据：apk_analysis/work/base2_report.md R9/R26。 -->
+        <receiver
+            android:name=".service.SmsBillReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="100">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 自动记账分类规则（AutoTag）管理页。
+             规则模型依据：apk_analysis/work/base4_report.md B4-0f。 -->
+        <activity
+            android:name=".ui.AutoTagSettingsActivity"
+            android:label="分类规则"
+            android:exported="false"
+            android:theme="@style/Theme.BudgetApp" />
+
+        <activity
+            android:name=".pack.FeaturePackActivity"
+            android:label="离线识别组件"
+            android:exported="false"
+            android:theme="@style/Theme.BudgetApp" />
+
 
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"

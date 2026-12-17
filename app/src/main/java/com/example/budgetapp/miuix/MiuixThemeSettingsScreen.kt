@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,9 +38,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 object MiuixThemeSettingsEntry {
@@ -146,7 +144,7 @@ fun MiuixThemeSettingsScreen(
                 item {
                     SmallTitle(text = "外观配置")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "深浅色与 Monet 取色",
                             summary = colorModeItems.getOrElse(selectedColorMode) { "跟随系统" },
                             items = colorModeItems,
@@ -157,7 +155,7 @@ fun MiuixThemeSettingsScreen(
                                 ThemeConfig.applyNightMode(context)
                             }
                         )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "标题栏背景样式",
                             summary = topBarStyleItems.getOrElse(selectedTopBarStyle) { "渐变模糊" },
                             items = topBarStyleItems,
@@ -173,7 +171,7 @@ fun MiuixThemeSettingsScreen(
                 item {
                     SmallTitle(text = "自定义背景")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        SwitchPreference(
                             title = "开启自定义背景",
                             summary = "支持分别设置日间/夜间壁纸",
                             checked = customBgEnabled,
@@ -184,7 +182,7 @@ fun MiuixThemeSettingsScreen(
                             }
                         )
                         if (customBgEnabled) {
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "日间背景壁纸",
                                 summary = if (dayBgUri != null) "已设置（点击更换）" else "未设置（点击选择图片）",
                                 onClick = {
@@ -192,7 +190,7 @@ fun MiuixThemeSettingsScreen(
                                     pickBgLauncher.launch(arrayOf("image/*"))
                                 }
                             )
-                            SuperArrow(
+                            ArrowPreference(
                                 title = "夜间背景壁纸",
                                 summary = if (nightBgUri != null) "已设置（点击更换）" else "未设置（点击选择图片）",
                                 onClick = {
@@ -200,7 +198,7 @@ fun MiuixThemeSettingsScreen(
                                     pickBgLauncher.launch(arrayOf("image/*"))
                                 }
                             )
-                            SuperDropdown(
+                            WindowDropdownPreference(
                                 title = "背景裸露文字颜色",
                                 summary = "自动根据壁纸明暗切换，也可手动指定黑/白字",
                                 items = customBgTextModeItems,

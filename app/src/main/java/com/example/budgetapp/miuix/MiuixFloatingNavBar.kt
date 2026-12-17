@@ -63,15 +63,22 @@ import com.example.budgetapp.util.ThemeConfig
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.BankCards
-import top.yukonga.miuix.kmp.icon.extended.Months
-import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.symbol.BankCards
+import top.yukonga.miuix.kmp.icon.symbol.Months
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-data class MiuixNavTab(
+internal sealed interface MiuixNavIcon {
+    data class Symbol(val symbol: VariableSymbol) : MiuixNavIcon
+    data class Vector(val imageVector: ImageVector) : MiuixNavIcon
+}
+
+internal data class MiuixNavTab(
     val destinationId: Int,
     val label: String,
-    val icon: ImageVector
+    val icon: MiuixNavIcon
 )
 
 class MiuixFloatingNavController(
@@ -269,17 +276,17 @@ class MiuixFloatingNavController(
             showDetails: Boolean,
             recordLabel: String = "记账"
         ): List<MiuixNavTab> = buildList {
-            add(MiuixNavTab(R.id.nav_record, recordLabel.ifBlank { "记账" }, MiuixIcons.Regular.Months))
+            add(MiuixNavTab(R.id.nav_record, recordLabel.ifBlank { "记账" }, MiuixNavIcon.Symbol(MiuixIcons.Symbol.Months)))
             if (showBudget) {
-                add(MiuixNavTab(R.id.nav_budget, "预算", miuixBudgetPieIcon))
+                add(MiuixNavTab(R.id.nav_budget, "预算", MiuixNavIcon.Vector(miuixBudgetPieIcon)))
             }
             if (showAssets) {
-                add(MiuixNavTab(R.id.nav_assets, "资产", MiuixIcons.Regular.BankCards))
+                add(MiuixNavTab(R.id.nav_assets, "资产", MiuixNavIcon.Symbol(MiuixIcons.Symbol.BankCards)))
             }
             if (showDetails) {
-                add(MiuixNavTab(R.id.nav_details, "明细", MiuixIcons.Regular.Notes))
+                add(MiuixNavTab(R.id.nav_details, "明细", MiuixNavIcon.Symbol(MiuixIcons.Symbol.Notes)))
             }
-            add(MiuixNavTab(R.id.nav_stats, "统计", miuixStatsBarIcon))
+            add(MiuixNavTab(R.id.nav_stats, "统计", MiuixNavIcon.Vector(miuixStatsBarIcon)))
         }
     }
 }
@@ -449,12 +456,20 @@ private fun MiuixFloatingNavOverlay(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = itemTint,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                when (val tabIcon = tab.icon) {
+                                    is MiuixNavIcon.Symbol -> Icon(
+                                        painter = rememberSymbolPainter(tabIcon.symbol),
+                                        contentDescription = tab.label,
+                                        tint = itemTint,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    is MiuixNavIcon.Vector -> Icon(
+                                        imageVector = tabIcon.imageVector,
+                                        contentDescription = tab.label,
+                                        tint = itemTint,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = tab.label,

@@ -70,9 +70,9 @@ import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.ColorPalette
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 import java.io.FileOutputStream
@@ -474,7 +474,7 @@ private fun MiuixAssetEditorScreen(
                         }
                     }
                     if (isCurrencyEnabled) {
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "货币单位",
                             items = currencyDisplays,
                             selectedIndex = currencyIndex,
@@ -489,19 +489,19 @@ private fun MiuixAssetEditorScreen(
                 item {
                     SmallTitle(text = "理财详情")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "存款类型",
                             items = depositTypeOptions,
                             selectedIndex = depositTypeIndex,
                             onSelectedIndexChange = { depositTypeIndex = it }
                         )
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "计息方式",
                             items = interestTypeOptions,
                             selectedIndex = interestTypeIndex,
                             onSelectedIndexChange = { interestTypeIndex = it }
                         )
-                        SuperArrow(
+                        ArrowPreference(
                             title = "存入时间",
                             summary = sdfDate.format(Date(depositDateMillis)),
                             onClick = {
@@ -573,7 +573,7 @@ private fun MiuixAssetEditorScreen(
                     SmallTitle(text = "信用账单与还款日（选填）")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SuperSwitch(
+                            SwitchPreference(
                                 title = "启用账单日 / 还款日提醒",
                                 summary = "适用于信用卡、花呗、白条等，在日历上高亮标注还款日",
                                 checked = creditBillingEnabled,
@@ -597,7 +597,7 @@ private fun MiuixAssetEditorScreen(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    SuperDropdown(
+                                    WindowDropdownPreference(
                                         title = "每月账单日",
                                         items = dayOfMonthOptions,
                                         selectedIndex = billingDayIndex.coerceIn(0, 30),
@@ -613,7 +613,7 @@ private fun MiuixAssetEditorScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     if (repaymentDayType == CreditCardBillingHelper.REPAY_TYPE_FIXED_DAY) {
-                                        SuperDropdown(
+                                        WindowDropdownPreference(
                                             title = "每月还款日",
                                             items = dayOfMonthOptions,
                                             selectedIndex = fixedRepayDayIndex.coerceIn(0, 30),
@@ -833,7 +833,7 @@ private fun MiuixAssetEditorScreen(
             item {
                 SmallTitle(text = "外观与统计")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    SwitchPreference(
                         title = "计入总资产",
                         summary = "开启后将纳入顶部资产汇总统计",
                         checked = isIncludedInTotal,
@@ -843,14 +843,14 @@ private fun MiuixAssetEditorScreen(
                         }
                     )
                     if (isAssetCategoryEnabled) {
-                        SuperDropdown(
+                        WindowDropdownPreference(
                             title = "资产分类",
                             items = assetCategories,
                             selectedIndex = categoryIndex.coerceIn(0, assetCategories.lastIndex),
                             onSelectedIndexChange = { categoryIndex = it }
                         )
                     }
-                    SuperDropdown(
+                    WindowDropdownPreference(
                         title = "卡片颜色",
                         items = colorOptions,
                         selectedIndex = colorIndex,
@@ -878,7 +878,7 @@ private fun MiuixAssetEditorScreen(
                             )
                         }
                     }
-                    SuperArrow(
+                    ArrowPreference(
                         title = "账户图标",
                         summary = if (svgIcon.isNotEmpty()) "已设置自定义 SVG 图标" else "未设置",
                         onClick = {

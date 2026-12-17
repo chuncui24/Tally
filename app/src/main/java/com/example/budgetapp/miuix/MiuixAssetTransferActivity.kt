@@ -39,7 +39,7 @@ import com.example.budgetapp.util.ThemeConfig
 import com.example.budgetapp.viewmodel.FinanceViewModel
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperDropdown
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -234,7 +234,7 @@ private fun MiuixAssetTransferScreen(
             item {
                 SmallTitle(text = "转移账户")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperDropdown(
+                    WindowDropdownPreference(
                         title = "转出账户",
                         items = fromItems,
                         selectedIndex = fromIndex.coerceIn(0, fromItems.lastIndex),
@@ -243,7 +243,7 @@ private fun MiuixAssetTransferScreen(
                             fromIndex = it
                         }
                     )
-                    SuperDropdown(
+                    WindowDropdownPreference(
                         title = "转入账户",
                         items = toItems,
                         selectedIndex = toIndex.coerceIn(0, toItems.lastIndex),
