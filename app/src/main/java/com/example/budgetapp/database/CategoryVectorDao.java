@@ -77,6 +77,19 @@ public interface CategoryVectorDao {
     @Query("SELECT COALESCE(SUM(LENGTH(vector)), 0) FROM category_vectors")
     long totalVectorBytes();
 
+    /**
+     * 分类学习样本的真实数据占用（字节）：
+     * 向量 BLOB + 全部文本列（按 UTF-8 字节数）+ 每行固定数值列开销估算（48 字节）。
+     * 仅用于占用展示，不参与任何学习/预测逻辑。
+     */
+    @Query("SELECT COALESCE(SUM(" +
+            "LENGTH(vector) + " +
+            "LENGTH(CAST(textHash AS BLOB)) + LENGTH(CAST(rawText AS BLOB)) + " +
+            "LENGTH(CAST(coreText AS BLOB)) + LENGTH(CAST(category AS BLOB)) + " +
+            "LENGTH(CAST(subCategory AS BLOB)) + LENGTH(CAST(modelVersion AS BLOB)) + 48" +
+            "), 0) FROM category_vectors")
+    long totalStoredBytes();
+
     /** LRU 淘汰：优先删除最久未命中且权重最低的样本 */
     @Query("SELECT id FROM category_vectors ORDER BY lastHitAt ASC, weight ASC LIMIT :limit")
     List<Integer> findEvictable(int limit);

@@ -145,13 +145,12 @@ fun MiuixVectorLearningScreen(
                 val count = store.count()
                 val pairs = store.countDistinctPairs()
                 val cats = store.countDistinctCategories()
-                val bytes = store.totalBytes()
-                val size = if (bytes > 1024 * 1024) {
-                    String.format(Locale.getDefault(), "%.1f MB", bytes / 1024.0 / 1024.0)
-                } else {
-                    String.format(Locale.getDefault(), "%.0f KB", maxOf(1.0, bytes / 1024.0))
-                }
-                storeInfo = "向量库：$count 条 · $cats 个分类 · $pairs 个细分类 · 占用 $size"
+                val anchors = store.anchorCount()
+                val dataBytes = store.totalBytes()
+                val modelBytes = store.modelFileBytes(context.applicationContext)
+                storeInfo = "向量库：$count 条 · $cats 个分类 · $pairs 个细分类 · 锚点 $anchors 个 · " +
+                        "占用 ${CategoryVectorStore.formatBytes(dataBytes + modelBytes)}" +
+                        "（模型 ${CategoryVectorStore.formatBytes(modelBytes)} + 数据 ${CategoryVectorStore.formatBytes(dataBytes)}）"
             } catch (_: Throwable) {
                 storeInfo = "向量库不可用"
             }
@@ -715,7 +714,7 @@ fun MiuixAuthScreen(
                     }
 
                     Text(
-                        text = "解锁 柏芸记账",
+                        text = "解锁 布卡记账",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.onSurface

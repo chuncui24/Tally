@@ -90,8 +90,6 @@ public class AboutActivity extends AppCompatActivity {
         });
         findViewById(R.id.btn_open_source).setOnClickListener(v ->
             startActivity(new Intent(this, OpenSourceLicenseActivity.class)));
-        findViewById(R.id.btn_donate).setOnClickListener(v -> 
-            startActivity(new Intent(this, DonateActivity.class)));
     }
 
     private void updateStatisticsSummary(com.example.budgetapp.database.TransactionStatsSummary summary) {

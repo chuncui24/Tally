@@ -1007,6 +1007,27 @@ fun WindowDialog(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    if (LocalMiuixDialogHost.current == null) {
+        // Scaffold 外的 WindowDialog（Screen 顶层声明的弹窗）不在 Scaffold 的 BudgetMiuixTheme 内，
+        // 会读到 Miuix 库的浅色默认配色；补包一层当前主题，弹窗才会跟随深浅色切换。
+        BudgetMiuixTheme(miuixColorMode = ThemeConfig.getMiuixColorMode(context)) {
+            WindowDialogThemed(show, title, summary, onDismissRequest, onDismissFinished, content)
+        }
+    } else {
+        WindowDialogThemed(show, title, summary, onDismissRequest, onDismissFinished, content)
+    }
+}
+
+@Composable
+private fun WindowDialogThemed(
+    show: Boolean,
+    title: String? = null,
+    summary: String? = null,
+    onDismissRequest: (() -> Unit)? = null,
+    onDismissFinished: (() -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
     val isCustomBg = remember(context) { ThemeConfig.isMiuixCustomBgActive(context) }
     val isDark = remember(context) { ThemeConfig.isMiuixEffectiveDark(context) }
     val dialogHost = LocalMiuixDialogHost.current

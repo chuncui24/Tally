@@ -2,24 +2,15 @@ package com.example.budgetapp.miuix
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +45,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import com.example.budgetapp.R
 import com.example.budgetapp.util.HapticUtils
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -199,8 +189,7 @@ private fun parseMarkdownAnnotatedString(
 @Composable
 private fun MiuixArticleCard(
     title: String,
-    body: String,
-    onTitleLongClick: (() -> Unit)? = null
+    body: String
 ) {
     val accent = MiuixTheme.colorScheme.primary
     val muted = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -210,23 +199,14 @@ private fun MiuixArticleCard(
     Column(modifier = Modifier.fillMaxWidth()) {
         SmallTitle(text = title)
         MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-            @OptIn(ExperimentalFoundationApi::class)
-            val mod = if (onTitleLongClick != null) {
-                Modifier
-                    .fillMaxWidth()
-                    .combinedClickable(onClick = {}, onLongClick = onTitleLongClick)
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            } else {
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            }
             Text(
                 text = styledBody,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,
                 color = MiuixTheme.colorScheme.onSurface,
-                modifier = mod
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             )
         }
     }
@@ -245,19 +225,9 @@ object MiuixUserNoticeEntry {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MiuixUserNoticeScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val cancelPremiumEasterEgg = {
-        val prefs = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("is_premium_activated", false)) {
-            prefs.edit().putBoolean("is_premium_activated", false).apply()
-            Toast.makeText(context, "已取消激活高级设置", Toast.LENGTH_SHORT).show()
-        } else {
-            Toast.makeText(context, "高级设置未激活", Toast.LENGTH_SHORT).show()
-        }
-    }
 
     MiuixAdaptiveScaffold(title = "用户须知", onBack = onBack) { paddingValues, listState ->
         LazyColumn(
@@ -275,12 +245,11 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "项目简介",
                     body = """
-                        **柏芸记账** 是一款坚持 **「本地优先（Local-First）」** 的 Android 原生记账应用。
+                        **布卡记账** 是一款坚持 **「本地优先（Local-First）」** 的 Android 原生记账应用。
 
                         - **核心能力**：多账本管理、AA 多人端到端加密记账、无障碍与本地向量模型自动记账、多模态 AI 智能记账、三态手势日历、日/夜双壁纸实时毛玻璃主题、预算与储蓄目标、周期记账与自动续费提醒、照片本地备份、WebDAV 自动云备份、多币种及资产负债管理。
                         - **数据主权**：所有个人账单默认存储在本地，无需注册账号即可完全离线使用；`WebDAV 云备份`、`AI 记账` 及 `AA 多人同步` 均由用户自主配置并按需开启。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -307,8 +276,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                           3. 若服务端配置了 `CREATE_ROOM_PASSCODE`，房主可在此选填 **「建房口令」**（好友凭二维码或口令加入无需填写）；
                           4. 点击 **「保存」**，域名与口令仅保存在本机。
                         - **邀请与加入**：房主开启同步后可展示二维码或复制邀请口令（解密密钥仅附带在邀请链接 URL `#k=` 锚点中，不经过服务器）；好友用微信或浏览器扫码可直接只读查看账单，已安装 App 可在 **「多账本 → 加入 AA」** 中粘贴口令或从相册识码，选择认领已有成员视角或新建昵称协同记账。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -323,14 +291,11 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         - **预算与周期**：「预算管理」关闭，「周期记账」与「自动续费」默认关闭
                         - **记账界面与显示**：「结余」默认显示；「隐藏加班」关闭；「账单备注单行显示」关闭
                         - **货币单位设置**：「开启货币单位」关闭，默认 `"￥"`
-                        - **照片备注设置**：「开启照片备份」关闭。纯本地存储（复制一份至指定路径），推荐新建以 `"."` 开头（如 `.柏芸记账`）的空白文件夹作为存储路径
+                        - **照片备注设置**：「开启照片备份」关闭。纯本地存储（复制一份至指定路径），推荐新建以 `"."` 开头（如 `.布卡记账`）的空白文件夹作为存储路径
                         - **WebDAV 云备份**：「自动同步」关闭。需配置服务器地址、用户名和密码（坚果云需使用应用密码）；开启后每次记账、修改资产或分类都会自动备份
                         - **AI 记账配置**：「启用 AI 记账」关闭。需配置兼容 OpenAI 的 API 服务（如通义千问、DeepSeek 等），支持文本、截图、语音识别与分类关键字规则
                         - **主题与交互**：深浅色默认「跟随系统」，支持 Monet 动态取色与日/夜双壁纸实时毛玻璃；「振动」默认开启；「极简模式」「生物识别锁」「演示数据」默认关闭
-
-                        > **隐藏彩蛋**：长按「项目简介」卡片，可取消激活高级设置。
-                    """.trimIndent(),
-                    onTitleLongClick = cancelPremiumEasterEgg
+                    """.trimIndent()
                 )
             }
 
@@ -354,7 +319,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "自动记账与快捷记账配置",
                     body = """
-                        - **无障碍保活**：可使用「无障碍管理器」或「Shizuku」锁定 **柏芸记账** 的无障碍权限（辅助软件可在下方 123 网盘链接中获取；部分系统如 ColorOS 16 可能与第三方无障碍保活工具存在兼容性差异）。
+                        - **无障碍保活**：可使用「无障碍管理器」或「Shizuku」锁定 **布卡记账** 的无障碍权限（辅助软件可在下方 123 网盘链接中获取；部分系统如 ColorOS 16 可能与第三方无障碍保活工具存在兼容性差异）。
                         - **本地智能分类**：内置离线中文文本向量模型（`BAAI/bge-small-zh-v1.5` + `ONNX Runtime`）与本地规则引擎，无需联网即可自动匹配账单分类。
                         - **多入口快捷记账**：除自动弹窗外，还支持系统控制中心 **「快捷磁贴」** 记账、澎湃小爱/支付界面半静默接管，以及系统分享面板将账单截图直接发送至 **「AI 记账助手」**。
                     """.trimIndent()
@@ -365,7 +330,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "无障碍原理",
                     body = """
-                        **柏芸记账** 的自动记账功能依赖于无障碍权限，适用于「记账助手设置」与「自动记账设置」：
+                        **布卡记账** 的自动记账功能依赖于无障碍权限，适用于「记账助手设置」与「自动记账设置」：
 
                         - **触发机制**：只要在指定的应用内的屏幕出现了设定的关键字，就会触发自动记账（弹出悬浮窗、自动输入对应的金额）。例如，在「微信」设定关键字 `"微信"`，打开对应界面时即可触发。
                         - **注意事项**：无障碍主要读取界面文本节点，不直接识别纯图片内容（图片账单可使用 AI 截图识别或系统分享识账）。
@@ -412,7 +377,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         3. 点击 **「测试连接」** 验证配置，保存并开启 **「启用 AI 记账」**
 
                         ### 使用说明与推荐服务商
-                        - **对话记账与系统分享**：可在 AI 记账助手中输入文字、上传截图或语音；也可在账单截图页通过系统 **「分享」** 直接发送至柏芸记账。
+                        - **对话记账与系统分享**：可在 AI 记账助手中输入文字、上传截图或语音；也可在账单截图页通过系统 **「分享」** 直接发送至布卡记账。
                         - **AA 账本按日批量导入**：在 AA 账本内可使用 AI 识别多笔聊天或消费记录，按日期自动归组并附带总金额备注一键批量入账。
                         - **规则与推荐平台**：可在「AI 分类关键字规则」与「系统提示词编辑器」中微调；推荐 **通义千问**、**DeepSeek** 及 **Longcat / Kimi / 豆包 / 智谱** 等兼容 OpenAI 接口的服务商。
                     """.trimIndent()
@@ -440,7 +405,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "隐私安全承诺",
                     body = """
-                        由于自动记账与云端同步涉及敏感权限与财务数据，**柏芸记账** 承诺：
+                        由于自动记账与云端同步涉及敏感权限与财务数据，**布卡记账** 承诺：
 
                         - **完全离线可用**：核心功能不依赖网络，无任何广告或统计追踪 SDK。
                         - **主动授权与按需联网**：联网仅在您主动启用 WebDAV 云备份、AI 记账或 AA 多人同步时触发。
@@ -448,7 +413,7 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                         - **端到端加密**：AA 多人同步采用 `AES-256-GCM` 加密，密钥仅随邀请链接 `#k=` 锚点传递，同步服务器仅存密文。
                         - **开源透明**：客户端与 AA 同步服务端模板代码开源可查。
 
-                        关注酷安 **「柏芸记账」** 项目，不定时发布版本更新。
+                        关注酷安 **「布卡记账」** 项目，不定时发布版本更新。
                     """.trimIndent()
                 )
             }
@@ -459,8 +424,8 @@ fun MiuixUserNoticeScreen(onBack: () -> Unit) {
                     body = """
                         如有问题反馈或功能建议，欢迎随时联系作者：
 
-                        - **酷安**：`@柏芸`
-                        - **B站**：`@路过的柏芸`
+                        - **酷安**：`@作者`
+                        - **B站**：`@作者`
                     """.trimIndent()
                 )
             }
@@ -529,7 +494,7 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
                         Text(
-                            text = "柏芸记账 个人信息保护政策",
+                            text = "布卡记账 个人信息保护政策",
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Medium,
                             color = MiuixTheme.colorScheme.primary
@@ -548,8 +513,8 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
             item {
                 MiuixArticleCard(
                     title = "前言",
-                    body = "柏芸记账（以下简称\"本应用\"或\"我们\"）深知个人信息对您的重要性，我们将按照法律法规要求，采取相应的安全保护措施，尽力保护您的个人信息安全可控。\n\n" +
-                        "本政策适用于 柏芸记账 应用的所有版本和功能。请您在使用本应用前，仔细阅读并充分理解本政策。如果您不同意本政策的内容，将可能导致本应用无法正常运行，或者无法达到我们拟达到的服务效果，您应立即停止访问/使用本应用。\n\n" +
+                    body = "布卡记账（以下简称\"本应用\"或\"我们\"）深知个人信息对您的重要性，我们将按照法律法规要求，采取相应的安全保护措施，尽力保护您的个人信息安全可控。\n\n" +
+                        "本政策适用于 布卡记账 应用的所有版本和功能。请您在使用本应用前，仔细阅读并充分理解本政策。如果您不同意本政策的内容，将可能导致本应用无法正常运行，或者无法达到我们拟达到的服务效果，您应立即停止访问/使用本应用。\n\n" +
                         "您使用或继续使用本应用，即意味着您同意我们按照本政策处理您的相关信息。"
                 )
             }
@@ -640,8 +605,8 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 MiuixArticleCard(
                     title = "七、如何联系我们",
                     body = "如果您对本隐私政策有任何疑问、意见或建议，可以通过以下方式联系我们：\n\n" +
-                        "• 酷安：@柏芸\n" +
-                        "• B站：@路过的柏芸\n" +
+                        "• 酷安：@作者\n" +
+                        "• B站：@作者\n" +
                         "• GitHub：https://github.com/cypressincloud/Tally\n\n" +
                         "我们将在收到您的反馈后尽快（一般在15个工作日内）予以回复。"
                 )
@@ -666,7 +631,7 @@ fun MiuixPrivacyPolicyScreen(onBack: () -> Unit) {
                 ) {
                     val bareShadow = miuixBareWallpaperShadow()
                     Text(
-                        text = "感谢您信任并使用 柏芸记账！",
+                        text = "感谢您信任并使用 布卡记账！",
                         style = androidx.compose.ui.text.TextStyle(
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
@@ -914,7 +879,7 @@ fun MiuixAiGuideScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "1. 进入千问开放平台「API Keys」页面\n2. 点击「创建 API Key」按钮\n3. 输入密钥名称（如 柏芸记账）\n4. 点击创建并复制生成的 Key（请妥善保存）",
+                            text = "1. 进入千问开放平台「API Keys」页面\n2. 点击「创建 API Key」按钮\n3. 输入密钥名称（如 布卡记账）\n4. 点击创建并复制生成的 Key（请妥善保存）",
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
                             color = MiuixTheme.colorScheme.onSurface
@@ -987,207 +952,6 @@ fun MiuixAiGuideScreen(onBack: () -> Unit) {
                         "Q：可以配置多个平台吗？\nA：支持在模型管理中保存多组配置，随时按需切换。"
                 )
             }
-        }
-    }
-}
-
-// =========================================================================
-// 5. DonateActivity (捐赠支持)
-// =========================================================================
-
-object MiuixDonateEntry {
-    @JvmStatic
-    fun attach(activity: ComponentActivity) {
-        activity.setContent {
-            MiuixDonateScreen(onBack = { activity.finish() })
-        }
-    }
-}
-
-private fun saveDrawableToGallery(context: Context, drawableRes: Int, fileNamePrefix: String) {
-    val drawable = ContextCompat.getDrawable(context, drawableRes) ?: return
-    val bitmap = if (drawable is BitmapDrawable) {
-        drawable.bitmap
-    } else {
-        Bitmap.createBitmap(
-            drawable.intrinsicWidth.coerceAtLeast(1),
-            drawable.intrinsicHeight.coerceAtLeast(1),
-            Bitmap.Config.ARGB_8888
-        ).also { bmp ->
-            val canvas = Canvas(bmp)
-            drawable.setBounds(0, 0, canvas.width, canvas.height)
-            drawable.draw(canvas)
-        }
-    }
-
-    val fileName = "${fileNamePrefix}_${System.currentTimeMillis()}.png"
-    val values = ContentValues().apply {
-        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/柏芸记账")
-        }
-    }
-    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-    if (uri != null) {
-        try {
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            }
-            Toast.makeText(context, "已保存到相册", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, "保存失败: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    } else {
-        Toast.makeText(context, "保存失败: 无法创建文件", Toast.LENGTH_SHORT).show()
-    }
-}
-
-@Composable
-fun MiuixDonateScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var pendingSave by remember { mutableStateOf<Pair<Int, String>?>(null) }
-
-    MiuixAdaptiveScaffold(title = "捐赠支持", onBack = onBack) { paddingValues, listState ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = paddingValues.calculateTopPadding() + 10.dp,
-                bottom = paddingValues.calculateBottomPadding() + 20.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "请作者喝杯咖啡",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "如果 柏芸记账 帮到了你，欢迎随心支持开源开发",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(22.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { pendingSave = R.drawable.wechat to "wechat_pay_qr" }
-                                    .padding(10.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.wechat),
-                                    contentDescription = "微信支付二维码",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(132.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "微信支付",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { pendingSave = R.drawable.pay to "alipay_pay_qr" }
-                                    .padding(10.dp)
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.pay),
-                                    contentDescription = "支付宝二维码",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(132.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "支付宝",
-                                    fontSize = 13.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            text = "点击二维码保存到相册",
-                            fontSize = 13.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                        )
-                    }
-                }
-            }
-
-            item {
-                SmallTitle(text = "开源仓库")
-                MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
-                        title = "GitHub 项目地址",
-                        summary = "https://github.com/cypressincloud/Tally（点击复制）",
-                        onClick = {
-                            copyToClipboard(
-                                context,
-                                "GitHub",
-                                "https://github.com/cypressincloud/Tally",
-                                "链接已复制到剪贴板"
-                            )
-                        }
-                    )
-                }
-            }
-        }
-    }
-
-    WindowDialog(
-        show = pendingSave != null,
-        title = "保存二维码",
-        summary = "是否将该收款二维码保存到系统相册？",
-        onDismissRequest = { pendingSave = null }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            TextButton(
-                text = "取消",
-                onClick = { pendingSave = null },
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(
-                text = "保存",
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                onClick = {
-                    val target = pendingSave
-                    pendingSave = null
-                    if (target != null) {
-                        saveDrawableToGallery(context, target.first, target.second)
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
         }
     }
 }

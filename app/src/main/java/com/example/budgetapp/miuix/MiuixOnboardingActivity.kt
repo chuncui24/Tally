@@ -618,7 +618,7 @@ private fun OnboardingPageWelcome(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         OnboardingPageHeader(
-            badge = "欢迎使用柏芸记账",
+            badge = "欢迎使用布卡记账",
             title = "先挑一个顺眼的外观",
             subtitle = "本地优先、轻量高效的个人账本。你可以先确定深浅色与取色偏好，稍后还可在主题设置中配置日夜间双壁纸。"
         )
@@ -868,7 +868,7 @@ private fun OnboardingPageRecordingModes(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "开箱即用。你还可以把柏芸记账的「快速记账」磁贴添加到系统下拉控制中心，随时随地一键记账。",
+                text = "开箱即用。你还可以把布卡记账的「快速记账」磁贴添加到系统下拉控制中心，随时随地一键记账。",
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
@@ -1043,7 +1043,7 @@ private fun OnboardingPageReady(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "支持导入主流记账软件、Excel 表格及柏芸记账本地 ZIP 备份，老账单无缝衔接。",
+                text = "支持导入主流记账软件、Excel 表格及布卡记账本地 ZIP 备份，老账单无缝衔接。",
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary

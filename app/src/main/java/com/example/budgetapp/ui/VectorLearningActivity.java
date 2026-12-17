@@ -219,14 +219,16 @@ public class VectorLearningActivity extends AppCompatActivity implements VectorL
                 int count = store.count();
                 int pairs = store.countDistinctPairs();
                 int cats = store.countDistinctCategories();
-                long bytes = store.totalBytes();
-                String size = bytes > 1024 * 1024
-                        ? String.format("%.1f MB", bytes / 1024.0 / 1024.0)
-                        : String.format("%.0f KB", Math.max(1, bytes / 1024.0));
+                int anchors = store.anchorCount();
+                long dataBytes = store.totalBytes();
+                long modelBytes = store.modelFileBytes(app);
+                String size = com.example.budgetapp.vector.CategoryVectorStore.formatBytes(dataBytes + modelBytes);
                 runOnUiThread(() -> {
                     if (isFinishing()) return;
                     tvStoreInfo.setText("向量库：" + count + " 条 · " + cats + " 个分类 · "
-                            + pairs + " 个细分类 · 占用 " + size);
+                            + pairs + " 个细分类 · 锚点 " + anchors + " 个 · 占用 " + size
+                            + "（模型 " + com.example.budgetapp.vector.CategoryVectorStore.formatBytes(modelBytes)
+                            + " + 数据 " + com.example.budgetapp.vector.CategoryVectorStore.formatBytes(dataBytes) + "）");
                 });
             } catch (Throwable e) {
                 runOnUiThread(() -> {

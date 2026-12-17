@@ -129,14 +129,248 @@ public class BackupManager {
 
 
     // ============================================================================================
-    // 一木记账账单导入 (支持 xls/xlsx)
+    // 一木记账账单导入 (支持 xls/xlsx/CSV)
     // ============================================================================================
+
+    private static final String[] YIMU_COL_TIME = {"日期", "时间", "交易时间", "记账日期", "交易日期", "日期时间", "记账时间", "消费时间", "创建时间"};
+    private static final String[] YIMU_COL_TYPE = {"收支类型", "类型", "收/支", "收支", "收支方向", "交易类型", "记账类型"};
+    private static final String[] YIMU_COL_AMOUNT = {"金额", "交易金额", "金额(元)", "金额（元）", "发生额", "支出金额", "收入金额"};
+    private static final String[] YIMU_COL_CATEGORY = {"类别", "分类", "一级分类", "交易分类", "分类名称", "支出分类", "收入分类"};
+    private static final String[] YIMU_COL_SUB = {"二级分类", "子分类", "细分类别", "细分分类", "子类别", "二级类别"};
+    private static final String[] YIMU_COL_ACCOUNT = {"账户", "账户名称", "资产账户", "支付账户", "账户/资产", "资产", "资金账户", "付款账户", "收付款账户", "账户名"};
+    private static final String[] YIMU_COL_REMARK = {"备注", "备注信息", "说明", "备注说明", "交易备注", "附言"};
+
     public static BackupData importFromYimu(Context context, Uri uri, List<AssetAccount> allAssets) throws Exception {
+        if (context == null || uri == null) throw new IllegalArgumentException("未选择文件");
+        // 1. 按文件头魔数判断真实格式：OLE(.xls) / ZIP(.xlsx) 交给 POI，其余按 CSV 处理
+        boolean excel = false;
+        byte[] head = new byte[8];
+        int headLen = 0;
+        try (InputStream probe = context.getContentResolver().openInputStream(uri)) {
+            if (probe != null) headLen = probe.read(head);
+        }
+        if (headLen >= 4) {
+            boolean ole = (head[0] & 0xFF) == 0xD0 && (head[1] & 0xFF) == 0xCF && (head[2] & 0xFF) == 0x11 && (head[3] & 0xFF) == 0xE0;
+            boolean zip = head[0] == 'P' && head[1] == 'K';
+            excel = ole || zip;
+        }
+        List<List<String>> rows;
+        if (excel) {
+            rows = readExcelRows(context, uri);
+            return parseYimuRows(context, rows, allAssets);
+        }
+        // CSV：先 UTF-8，识别不到表头再按 GBK 重试（国内表格导出常见 GBK）
+        rows = readCsvRows(context, uri, "UTF-8");
+        if (findYimuHeaderRow(rows) < 0) {
+            List<List<String>> gbkRows = readCsvRows(context, uri, "GBK");
+            if (findYimuHeaderRow(gbkRows) >= 0) rows = gbkRows;
+        }
+        return parseYimuRows(context, rows, allAssets);
+    }
+
+    private static List<List<String>> readExcelRows(Context context, Uri uri) throws Exception {
+        List<List<String>> rows = new ArrayList<>();
+        try (InputStream inputStream = context.getContentResolver().openInputStream(uri);
+             Workbook workbook = WorkbookFactory.create(inputStream)) {
+            if (workbook == null || workbook.getNumberOfSheets() == 0) return rows;
+            Sheet sheet = workbook.getSheetAt(0);
+            for (Row row : sheet) {
+                if (row == null) continue;
+                int last = Math.max(row.getLastCellNum(), 0);
+                List<String> cells = new ArrayList<>(last);
+                for (int i = 0; i < last; i++) cells.add(getCellText(row.getCell(i)));
+                rows.add(cells);
+            }
+        }
+        return rows;
+    }
+
+    private static List<List<String>> readCsvRows(Context context, Uri uri, String charsetName) throws Exception {
+        List<String> rawLines = new ArrayList<>();
+        try (InputStream inputStream = context.getContentResolver().openInputStream(uri)) {
+            if (inputStream == null) throw new IllegalArgumentException("无法打开文件");
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, charsetName))) {
+                StringBuilder cur = new StringBuilder();
+                String line;
+                boolean first = true;
+                while ((line = reader.readLine()) != null) {
+                    if (first) {
+                        first = false;
+                        if (line.startsWith("\ufeff")) line = line.substring(1);
+                    }
+                    cur.append(line);
+                    if (countQuotes(cur) % 2 == 0) {
+                        rawLines.add(cur.toString());
+                        cur.setLength(0);
+                    } else {
+                        cur.append('\n'); // 引号内换行，继续拼接到当前记录
+                    }
+                }
+                if (cur.length() > 0) rawLines.add(cur.toString());
+            }
+        }
+        char delim = ',';
+        for (String l : rawLines) {
+            if (!l.trim().isEmpty()) {
+                delim = detectDelimiter(l);
+                break;
+            }
+        }
+        List<List<String>> rows = new ArrayList<>();
+        for (String l : rawLines) {
+            if (l.trim().isEmpty()) continue;
+            rows.add(parseCsvLine(l, delim));
+        }
+        return rows;
+    }
+
+    private static int countQuotes(CharSequence s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '"') n++;
+        return n;
+    }
+
+    private static char detectDelimiter(String line) {
+        int commas = 0, tabs = 0, semis = 0;
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') inQuotes = !inQuotes;
+            else if (!inQuotes) {
+                if (c == ',') commas++;
+                else if (c == '\t') tabs++;
+                else if (c == ';') semis++;
+            }
+        }
+        if (tabs > commas && tabs >= semis) return '\t';
+        if (semis > commas && semis > tabs) return ';';
+        return ',';
+    }
+
+    private static List<String> parseCsvLine(String line, char delimiter) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    sb.append('"');
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (c == delimiter && !inQuotes) {
+                tokens.add(sb.toString());
+                sb.setLength(0);
+            } else {
+                sb.append(c);
+            }
+        }
+        tokens.add(sb.toString());
+        return tokens;
+    }
+
+    private static String normalizeHeaderCell(String raw) {
+        if (raw == null) return "";
+        String h = raw.replace("\ufeff", "").replace("\"", "").replace("'", "").trim();
+        h = h.replace(" ", "").replace("\u00A0", "").replace("\t", "");
+        return h;
+    }
+
+    private static boolean aliasMatch(String header, String[] aliases) {
+        for (String a : aliases) if (a.equals(header)) return true;
+        return false;
+    }
+
+    /**
+     * 解析表头 → [timeIdx, typeIdx, amountIdx, catIdx, subCatIdx, accountIdx, remarkIdx]；不是表头返回 null。
+     * 先按别名精确匹配；未命中的列再做包含匹配（如「交易金额(元)」→ 金额、「记账时间」→ 时间）。
+     */
+    private static int[] resolveYimuColumns(List<String> header) {
+        if (header == null || header.isEmpty()) return null;
+        int timeIdx = -1, typeIdx = -1, amountIdx = -1, catIdx = -1, subCatIdx = -1, accountIdx = -1, remarkIdx = -1;
+        String[] normalized = new String[header.size()];
+        for (int i = 0; i < header.size(); i++) {
+            String h = normalizeHeaderCell(header.get(i));
+            normalized[i] = h;
+            if (h.isEmpty()) continue;
+            if (timeIdx < 0 && aliasMatch(h, YIMU_COL_TIME)) timeIdx = i;
+            else if (typeIdx < 0 && aliasMatch(h, YIMU_COL_TYPE)) typeIdx = i;
+            else if (amountIdx < 0 && aliasMatch(h, YIMU_COL_AMOUNT)) amountIdx = i;
+            else if (catIdx < 0 && aliasMatch(h, YIMU_COL_CATEGORY)) catIdx = i;
+            else if (subCatIdx < 0 && aliasMatch(h, YIMU_COL_SUB)) subCatIdx = i;
+            else if (accountIdx < 0 && aliasMatch(h, YIMU_COL_ACCOUNT)) accountIdx = i;
+            else if (remarkIdx < 0 && aliasMatch(h, YIMU_COL_REMARK)) remarkIdx = i;
+        }
+        // 包含匹配兜底（仅对仍未定位到的列生效）
+        for (int i = 0; i < normalized.length; i++) {
+            String h = normalized[i];
+            if (h.isEmpty()) continue;
+            if (timeIdx < 0 && (h.contains("时间") || h.contains("日期"))) timeIdx = i;
+            else if (amountIdx < 0 && (h.contains("金额") || h.contains("发生额"))) amountIdx = i;
+            else if (typeIdx < 0 && (h.contains("收支类型") || h.equals("收/支") || h.contains("收支方向"))) typeIdx = i;
+            else if (catIdx < 0 && (h.contains("分类") || h.contains("类别")) && !h.contains("二级") && !h.contains("子分类") && !h.contains("细分类")) catIdx = i;
+            else if (subCatIdx < 0 && (h.contains("二级") || h.contains("子分类") || h.contains("细分类"))) subCatIdx = i;
+            else if (accountIdx < 0 && (h.contains("账户") || h.contains("资产"))) accountIdx = i;
+            else if (remarkIdx < 0 && (h.contains("备注") || h.contains("说明") || h.contains("附言"))) remarkIdx = i;
+        }
+        if (timeIdx < 0 || amountIdx < 0) return null;
+        return new int[]{timeIdx, typeIdx, amountIdx, catIdx, subCatIdx, accountIdx, remarkIdx};
+    }
+
+    private static int findYimuHeaderRow(List<List<String>> rows) {
+        int limit = Math.min(rows.size(), 30);
+        for (int i = 0; i < limit; i++) {
+            if (resolveYimuColumns(rows.get(i)) != null) return i;
+        }
+        return -1;
+    }
+
+    private static Long parseImportDate(String raw) {
+        if (raw == null) return null;
+        String s = raw.replace("\ufeff", "").trim();
+        if (s.isEmpty()) return null;
+        s = s.replace("年", "-").replace("月", "-").replace("日", "").replace("/", "-").replace("T", " ").trim();
+        if (s.endsWith("-")) s = s.substring(0, s.length() - 1);
+        String[] patterns = {
+                "yyyy-M-d H:m:s", "yyyy-M-d H:m", "yyyy-M-d H:m:s.S", "yyyy-M-d", "yyyyMMddHHmmss", "yyyyMMdd"
+        };
+        for (String p : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(p, Locale.getDefault());
+                sdf.setLenient(false);
+                java.text.ParsePosition pos = new java.text.ParsePosition(0);
+                Date d = sdf.parse(s, pos);
+                if (d != null && pos.getIndex() >= s.length() - 1) return d.getTime();
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static Double parseImportAmount(String raw) {
+        if (raw == null) return null;
+        String s = raw.replace("\ufeff", "").replace("\u00A0", "").replace(" ", "").trim();
+        if (s.isEmpty()) return null;
+        boolean negative = s.startsWith("(") && s.endsWith(")");
+        s = s.replace("(", "").replace(")", "");
+        s = s.replace("¥", "").replace("￥", "").replace("$", "").replace("€", "").replace("£", "")
+                .replace("元", "").replace("RMB", "").replace("CNY", "").replace(",", "");
+        try {
+            double v = Double.parseDouble(s);
+            if (Double.isNaN(v) || Double.isInfinite(v)) return null;
+            return negative ? -Math.abs(v) : v;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static BackupData parseYimuRows(Context context, List<List<String>> rows, List<AssetAccount> allAssets) {
         List<Transaction> transactions = new ArrayList<>();
         List<AssetAccount> newAssetsToCreate = new ArrayList<>();
         Map<String, Integer> newAssetMap = new HashMap<>();
 
-        // 获取现有的分类结构
         List<String> expCats = new ArrayList<>(CategoryManager.getExpenseCategories(context));
         List<String> incCats = new ArrayList<>(CategoryManager.getIncomeCategories(context));
         Map<String, List<String>> subCatMap = new HashMap<>();
@@ -151,148 +385,95 @@ public class BackupManager {
 
         int maxAssetId = 0;
         if (allAssets != null) {
-            for (AssetAccount a : allAssets) {
-                if (a.id > maxAssetId) maxAssetId = a.id;
-            }
+            for (AssetAccount a : allAssets) if (a.id > maxAssetId) maxAssetId = a.id;
         }
 
-        // 使用项目已有的 Apache POI 库读取 Excel
-        try (InputStream inputStream = context.getContentResolver().openInputStream(uri);
-             Workbook workbook = WorkbookFactory.create(inputStream)) {
+        int headerRow = findYimuHeaderRow(rows);
+        if (headerRow < 0) {
+            throw new IllegalArgumentException("未识别到表头（至少需要「日期」「金额」两列），请确认文件为记账应用导出的原始表格");
+        }
+        int[] cols = resolveYimuColumns(rows.get(headerRow));
+        int timeIdx = cols[0], typeIdx = cols[1], amountIdx = cols[2], catIdx = cols[3], subCatIdx = cols[4], accountIdx = cols[5], remarkIdx = cols[6];
+        boolean hasTypeColumn = typeIdx >= 0;
 
-            Sheet sheet = workbook.getSheetAt(0); // 默认读取第一个工作表
-            boolean isDataSection = false;
+        for (int r = headerRow + 1; r < rows.size(); r++) {
+            List<String> row = rows.get(r);
+            if (row == null) continue;
+            if (row.size() <= Math.max(timeIdx, amountIdx)) continue;
 
-            int timeIdx = -1, typeIdx = -1, amountIdx = -1, catIdx = -1, subCatIdx = -1, accountIdx = -1, remarkIdx = -1;
+            Long dateMs = parseImportDate(row.get(timeIdx));
+            if (dateMs == null) continue;
+            Double rawAmount = parseImportAmount(row.get(amountIdx));
+            if (rawAmount == null || Math.abs(rawAmount) < 0.000001) continue;
 
-            SimpleDateFormat sdf1 = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
-            SimpleDateFormat sdf2 = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
+            Transaction t = new Transaction();
+            t.date = dateMs;
+            Date date = new Date(dateMs);
 
-            for (Row row : sheet) {
-                if (row == null) continue;
-
-                // 1. 寻找表头行，确定各列的索引
-                if (!isDataSection) {
-                    String firstCell = getCellText(row.getCell(0));
-                    if ("日期".equals(firstCell) || firstCell.contains("日期")) {
-                        isDataSection = true;
-                        for (int i = 0; i < row.getLastCellNum(); i++) {
-                            String header = getCellText(row.getCell(i)).trim();
-                            if ("日期".equals(header)) timeIdx = i;
-                            else if ("收支类型".equals(header)) typeIdx = i;
-                            else if ("金额".equals(header)) amountIdx = i;
-                            else if ("类别".equals(header)) catIdx = i;
-                            else if ("二级分类".equals(header)) subCatIdx = i;
-                            else if ("账户".equals(header)) accountIdx = i;
-                            else if ("备注".equals(header)) remarkIdx = i;
-                        }
-                    }
-                    continue; // 表头行处理完毕，跳过本次循环
-                }
-
-                // 2. 解析数据行
-                if (timeIdx == -1 || typeIdx == -1 || amountIdx == -1) continue; // 关键列缺失
-
-                String timeStr = getCellText(row.getCell(timeIdx)).trim();
-                if (TextUtils.isEmpty(timeStr) || !timeStr.contains("-")) continue; // 无效时间直接跳过
-
-                Transaction t = new Transaction();
-
-                // === 解析时间 ===
-                Date date = null;
-                try {
-                    date = sdf1.parse(timeStr);
-                    t.date = (date != null) ? date.getTime() : System.currentTimeMillis();
-                } catch (Exception e) {
-                    try {
-                        date = sdf2.parse(timeStr);
-                        t.date = (date != null) ? date.getTime() : System.currentTimeMillis();
-                    } catch (Exception e2) {
-                        t.date = System.currentTimeMillis();
-                    }
-                }
-
-                // 兜底：如果解析失败，使用当前时间
-                if (date == null) {
-                    date = new Date(t.date);
-                }
-
-                // === 备注与标识 ===
-                // 将时间格式化为项目规范的 "MM-dd HH:mm"
-                SimpleDateFormat noteDateFmt = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
-                String noteTimePart = noteDateFmt.format(date);
-
-                // 提取备注并拼装记录标识
-                String remarkStr = (remarkIdx != -1) ? getCellText(row.getCell(remarkIdx)).trim() : "";
-                t.remark = "";
-
-                // 统一策略：没有备注只保留时间，有备注则加上空格和备注
-                if (TextUtils.isEmpty(remarkStr)) {
-                    t.note = noteTimePart;
-                } else {
-                    t.note = noteTimePart + " " + remarkStr;
-                }
-
-                // 收支类型
-                String typeStr = (typeIdx != -1) ? getCellText(row.getCell(typeIdx)).trim() : "";
-                if ("收入".equals(typeStr)) {
-                    t.type = 1;
-                } else {
-                    t.type = 0; // "支出" 默认当作 0
-                }
-
-                // 金额 (一木支出的金额可能带有负号，取绝对值)
-                String amountStr = getCellText(row.getCell(amountIdx)).replace("¥", "").replace(",", "").trim();
-                t.amount = Math.abs(parseDoubleSafe(amountStr));
-
-                // 类别处理
-                String category = (catIdx != -1) ? getCellText(row.getCell(catIdx)).trim() : "";
-                if (TextUtils.isEmpty(category)) category = "其它";
-                String subCategory = (subCatIdx != -1) ? getCellText(row.getCell(subCatIdx)).trim() : "";
-
-                List<String> targetList = (t.type == 1) ? incCats : expCats;
-                if (!targetList.contains(category)) {
-                    targetList.add(category);
-                }
-
-                if (!TextUtils.isEmpty(subCategory)) {
-                    List<String> subs = subCatMap.get(category);
-                    if (subs == null) {
-                        subs = new ArrayList<>();
-                        subCatMap.put(category, subs);
-                    }
-                    if (!subs.contains(subCategory)) {
-                        subs.add(subCategory);
-                    }
-                }
-                t.category = category;
-                t.subCategory = subCategory;
-
-                // 账户处理
-                String accountName = (accountIdx != -1) ? getCellText(row.getCell(accountIdx)).trim() : "";
-                if (TextUtils.isEmpty(accountName)) {
-                    accountName = "默认账户";
-                }
-
-                int matchedId = matchAssetId(accountName, allAssets);
-                if (matchedId == 0 && !"/".equals(accountName)) {
-                    if (newAssetMap.containsKey(accountName)) {
-                        t.assetId = newAssetMap.get(accountName);
-                    } else {
-                        maxAssetId++;
-                        int newId = maxAssetId;
-                        AssetAccount newAsset = new AssetAccount(accountName, 0.0, 0);
-                        newAsset.id = newId;
-                        newAssetsToCreate.add(newAsset);
-                        newAssetMap.put(accountName, newId);
-                        t.assetId = newId;
-                    }
-                } else {
-                    t.assetId = matchedId;
-                }
-
-                transactions.add(t);
+            String typeStr = hasTypeColumn && row.size() > typeIdx ? row.get(typeIdx).trim() : "";
+            int type;
+            if (typeStr.contains("收入") || typeStr.contains("收款") || typeStr.contains("转入") || "入".equals(typeStr) || "income".equalsIgnoreCase(typeStr)) {
+                type = 1;
+            } else if (typeStr.contains("支出") || typeStr.contains("付款") || typeStr.contains("转出") || "支".equals(typeStr) || "expense".equalsIgnoreCase(typeStr)) {
+                type = 0;
+            } else if (typeStr.contains("转账") || typeStr.contains("互转") || typeStr.contains("不计") || typeStr.contains("中性") || "其他".equals(typeStr) || "其它".equals(typeStr)) {
+                // 转账/不计入收支等非收支流水不参与收入支出导入，避免污染收支统计
+                continue;
+            } else if (typeStr.isEmpty()) {
+                // 没有类型列或类型为空：负数视为支出；正数在无类型列时按收入处理，有类型列时维持旧行为（支出）
+                type = rawAmount < 0 ? 0 : (hasTypeColumn ? 0 : 1);
+            } else {
+                type = 0;
             }
+            t.type = type;
+
+            SimpleDateFormat noteDateFmt = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault());
+            String noteTimePart = noteDateFmt.format(date);
+            String remarkStr = (remarkIdx >= 0 && row.size() > remarkIdx) ? row.get(remarkIdx).trim() : "";
+            t.remark = "";
+            t.note = TextUtils.isEmpty(remarkStr) ? noteTimePart : noteTimePart + " " + remarkStr;
+
+            t.amount = Math.abs(rawAmount);
+
+            String category = (catIdx >= 0 && row.size() > catIdx) ? row.get(catIdx).trim() : "";
+            if (TextUtils.isEmpty(category) || "/".equals(category)) category = "其它";
+            String subCategory = (subCatIdx >= 0 && row.size() > subCatIdx) ? row.get(subCatIdx).trim() : "";
+            if ("/".equals(subCategory)) subCategory = "";
+
+            List<String> targetList = (t.type == 1) ? incCats : expCats;
+            if (!targetList.contains(category)) targetList.add(category);
+            if (!TextUtils.isEmpty(subCategory)) {
+                List<String> subs = subCatMap.get(category);
+                if (subs == null) {
+                    subs = new ArrayList<>();
+                    subCatMap.put(category, subs);
+                }
+                if (!subs.contains(subCategory)) subs.add(subCategory);
+            }
+            t.category = category;
+            t.subCategory = subCategory;
+
+            String accountName = (accountIdx >= 0 && row.size() > accountIdx) ? row.get(accountIdx).trim() : "";
+            if (TextUtils.isEmpty(accountName)) accountName = "默认账户";
+            int matchedId = matchAssetId(accountName, allAssets);
+            if (matchedId == 0 && !"/".equals(accountName)) {
+                Integer existing = newAssetMap.get(accountName);
+                if (existing != null) {
+                    t.assetId = existing;
+                } else {
+                    maxAssetId++;
+                    int newId = maxAssetId;
+                    AssetAccount newAsset = new AssetAccount(accountName, 0.0, 0);
+                    newAsset.id = newId;
+                    newAssetsToCreate.add(newAsset);
+                    newAssetMap.put(accountName, newId);
+                    t.assetId = newId;
+                }
+            } else {
+                t.assetId = matchedId;
+            }
+
+            transactions.add(t);
         }
 
         BackupData data = new BackupData(transactions, newAssetsToCreate);
@@ -301,6 +482,20 @@ public class BackupManager {
         data.subCategoryMap = subCatMap;
         return data;
     }
+
+    // ============================================================================================
+    // 通用 CSV 导入 (自动识别列名，支持逗号/制表符/分号分隔，UTF-8/GBK，带引号字段与引号内换行)
+    // ============================================================================================
+    public static BackupData importFromGenericCsv(Context context, Uri uri, List<AssetAccount> allAssets) throws Exception {
+        if (context == null || uri == null) throw new IllegalArgumentException("未选择文件");
+        List<List<String>> rows = readCsvRows(context, uri, "UTF-8");
+        if (findYimuHeaderRow(rows) < 0) {
+            List<List<String>> gbkRows = readCsvRows(context, uri, "GBK");
+            if (findYimuHeaderRow(gbkRows) >= 0) rows = gbkRows;
+        }
+        return parseYimuRows(context, rows, allAssets);
+    }
+
 
     // ============================================================================================
     // Verifin 账单导入 (支持直接导入 JSON 或 ZIP 压缩包)
@@ -401,7 +596,7 @@ public class BackupManager {
                 if ("income".equals(typeStr)) {
                     t.type = 1;
                 } else if ("transfer".equals(typeStr)) {
-                    t.type = 2; // 柏芸记账 使用 2 代表互转
+                    t.type = 2; // 布卡记账 使用 2 代表互转
                 } else {
                     t.type = 0;
                 }
@@ -445,7 +640,7 @@ public class BackupManager {
                 t.remark = ""; // 贯彻策略：原生备注留空
 
                 if (t.type == 2) {
-                    // 如果是资产互转，柏芸记账的规则是 "类别为资产互转，note为 A账户 -> B账户"
+                    // 如果是资产互转，布卡记账的规则是 "类别为资产互转，note为 A账户 -> B账户"
                     t.category = "资产互转";
                     t.subCategory = "";
                     String toAccId = entry.optString("toAccountId", "");

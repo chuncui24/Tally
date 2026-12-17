@@ -636,11 +636,6 @@ public class SettingsActivity extends AppCompatActivity {
             });
         }
 
-        // 检查是否已激活
-        boolean isActivated = prefs.getBoolean("is_premium_activated", false);
-        if (!isActivated) {
-            showActivationDialog(prefs);
-        }
     }
 
     private void showHapticScopeDialog(View anchor) {
@@ -680,60 +675,10 @@ public class SettingsActivity extends AppCompatActivity {
             uri -> {
                 if (uri != null) {
                     try {
+                        if (financeViewModel == null) return;
                         BackupData data = BackupManager.importFromYimu(this, uri, allAssets);
-
-                        int recordCount = 0;
-                        int newAssetCount = 0;
-
-                        // 1. 添加并保存资产
-                        List<AssetAccount> currentAssets = new ArrayList<>(allAssets);
-                        if (data.assets != null && !data.assets.isEmpty()) {
-                            for (AssetAccount a : data.assets) {
-                                if (!isDuplicateAsset(a, currentAssets)) {
-                                    a.id = 0;
-                                    financeViewModel.addAsset(a);
-                                    currentAssets.add(a);
-                                    newAssetCount++;
-                                }
-                            }
-                        }
-
-                        // 2. 保存更新后的分类
-                        if (data.expenseCategories != null && !data.expenseCategories.isEmpty()) {
-                            CategoryManager.saveExpenseCategories(this, data.expenseCategories);
-                        }
-                        if (data.incomeCategories != null && !data.incomeCategories.isEmpty()) {
-                            CategoryManager.saveIncomeCategories(this, data.incomeCategories);
-                        }
-                        if (data.subCategoryMap != null && !data.subCategoryMap.isEmpty()) {
-                            for (Map.Entry<String, List<String>> entry : data.subCategoryMap.entrySet()) {
-                                CategoryManager.saveSubCategories(this, entry.getKey(), entry.getValue());
-                            }
-                        }
-
-                        // 3. 添加账单记录
-                        List<Transaction> currentTransactions = new ArrayList<>(allTransactions);
-                        if (data.records != null && !data.records.isEmpty()) {
-                            for (Transaction t : data.records) {
-                                if (!isDuplicateTransaction(t, currentTransactions)) {
-                                    t.id = 0;
-                                    financeViewModel.addTransaction(t);
-                                    currentTransactions.add(t);
-                                    recordCount++;
-                                }
-                            }
-                        }
-
-                        if (recordCount > 0) {
-                            String msg = "成功从一木记账导入 " + recordCount + " 条账单 (已过滤重复)";
-                            if (newAssetCount > 0) {
-                                msg += "\n自动创建了 " + newAssetCount + " 个新资产账户";
-                            }
-                            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                        } else {
-                            Toast.makeText(this, "所有账单均已存在，或未找到有效数据", Toast.LENGTH_LONG).show();
-                        }
-
+                        // 统一走事务导入：后台线程写库，并把解析阶段预分配的资产 ID 重映射为数据库真实 ID
+                        processImportedData(data, "一木记账");
                     } catch (Exception e) {
                         e.printStackTrace();
                         Toast.makeText(this, "一木记账导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
@@ -742,35 +687,22 @@ public class SettingsActivity extends AppCompatActivity {
             }
     );
 
-    private void showSaveQrConfirmDialog(int resId, String fileName) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_save_qr, null);
-        builder.setView(view);
+    private final ActivityResultLauncher<String[]> importGenericCsvLauncher = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) {
+                    try {
+                        if (financeViewModel == null) return;
+                        BackupData data = BackupManager.importFromGenericCsv(this, uri, allAssets);
+                        processImportedData(data, "表格 CSV");
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        Toast.makeText(this, "CSV 导入失败: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }
+            }
+    );
 
-        AlertDialog dialog = builder.create();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        View btnCancel = view.findViewById(R.id.btn_dialog_cancel);
-        if (btnCancel == null) btnCancel = view.findViewById(R.id.btn_cancel);
-
-        View btnConfirm = view.findViewById(R.id.btn_dialog_confirm);
-        if (btnConfirm == null) btnConfirm = view.findViewById(R.id.btn_confirm);
-
-        if (btnCancel != null) {
-            btnCancel.setOnClickListener(v -> dialog.dismiss());
-        }
-
-        if (btnConfirm != null) {
-            btnConfirm.setOnClickListener(v -> {
-                saveImageToGallery(resId, fileName);
-                dialog.dismiss();
-            });
-        }
-
-        dialog.show();
-    }
 
     // 1. 注册小青账导入 Launcher
     private final ActivityResultLauncher<String[]> importXiaoqingLauncher = registerForActivityResult(
@@ -985,53 +917,6 @@ public class SettingsActivity extends AppCompatActivity {
             }
     );
 
-    private void showActivationDialog(SharedPreferences prefs) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        View view = LayoutInflater.from(this).inflate(R.layout.dialog_activate_premium, null);
-        builder.setView(view);
-
-        builder.setCancelable(true);
-
-        AlertDialog dialog = builder.create();
-        dialog.setCanceledOnTouchOutside(false);
-
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        }
-
-        dialog.setOnCancelListener(dialogInterface -> {
-            finish();
-        });
-
-        view.findViewById(R.id.iv_pay_alipay).setOnClickListener(v -> showSaveQrConfirmDialog(R.drawable.pay, "alipay_qr"));
-        view.findViewById(R.id.iv_pay_wechat).setOnClickListener(v -> showSaveQrConfirmDialog(R.drawable.wechat, "wechat_qr"));
-
-        view.findViewById(R.id.btn_user_notice).setOnClickListener(v -> {
-            startActivity(new Intent(this, UserNoticeActivity.class));
-        });
-
-        view.findViewById(R.id.btn_already_paid).setOnClickListener(v -> {
-            prefs.edit().putBoolean("is_premium_activated", true).apply();
-            dialog.dismiss();
-            Toast.makeText(this, "高级设置已激活，感谢支持", Toast.LENGTH_SHORT).show();
-        });
-
-        dialog.show();
-    }
-
-    private void saveImageToGallery(int resId, String fileName) {
-        try {
-            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeResource(getResources(), resId);
-            String savedUri = android.provider.MediaStore.Images.Media.insertImage(
-                    getContentResolver(), bitmap, fileName, "Scan to pay");
-            if (savedUri != null) {
-                Toast.makeText(this, "二维码已保存到相册", Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "保存失败", Toast.LENGTH_SHORT).show();
-        }
-    }
-
     private void handleMiuixBackupAction(String key) {
         final String[] excelTypes = {
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1041,7 +926,7 @@ public class SettingsActivity extends AppCompatActivity {
         switch (key) {
             case "export_zip": {
                 SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
-                exportLauncher.launch("柏芸记账 " + sdf.format(new Date()).replace(":", "-") + ".zip");
+                exportLauncher.launch("布卡记账 " + sdf.format(new Date()).replace(":", "-") + ".zip");
                 break;
             }
             case "import_zip":
@@ -1049,7 +934,7 @@ public class SettingsActivity extends AppCompatActivity {
                 break;
             case "export_excel": {
                 SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
-                exportExcelLauncher.launch("柏芸记账_账单_" + sdf.format(new Date()) + ".csv");
+                exportExcelLauncher.launch("布卡记账_账单_" + sdf.format(new Date()) + ".csv");
                 break;
             }
             case "import_excel":
@@ -1057,7 +942,7 @@ public class SettingsActivity extends AppCompatActivity {
                 break;
             case "export_category": {
                 SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.getDefault());
-                exportCategoryJsonLauncher.launch("柏芸记账_分类预设_" + sdf.format(new Date()) + ".json");
+                exportCategoryJsonLauncher.launch("布卡记账_分类预设_" + sdf.format(new Date()) + ".json");
                 break;
             }
             case "import_category":
@@ -1071,6 +956,9 @@ public class SettingsActivity extends AppCompatActivity {
                 break;
             case "import_yimu":
                 importYimuLauncher.launch(excelTypes);
+                break;
+            case "import_generic":
+                importGenericCsvLauncher.launch(new String[]{"text/csv", "text/plain", "text/tab-separated-values", "*/*"});
                 break;
             case "import_kapi":
                 importKapiLauncher.launch(new String[]{
@@ -1161,7 +1049,7 @@ public class SettingsActivity extends AppCompatActivity {
         view.findViewById(R.id.tv_export).setOnClickListener(v -> {
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
             String timeStr = sdf.format(new Date()).replace(":", "-");
-            String fileName = "柏芸记账 " + timeStr + ".zip";
+            String fileName = "布卡记账 " + timeStr + ".zip";
             exportLauncher.launch(fileName);
             dialog.dismiss();
         });
@@ -1169,7 +1057,7 @@ public class SettingsActivity extends AppCompatActivity {
         view.findViewById(R.id.tv_export_excel).setOnClickListener(v -> {
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault());
             String timeStr = sdf.format(new Date());
-            String fileName = "柏芸记账_账单_" + timeStr + ".csv";
+            String fileName = "布卡记账_账单_" + timeStr + ".csv";
             exportExcelLauncher.launch(fileName);
             dialog.dismiss();
         });
@@ -1208,6 +1096,11 @@ public class SettingsActivity extends AppCompatActivity {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     "*/*"
             });
+            dialog.dismiss();
+        });
+
+        view.findViewById(R.id.tv_import_generic).setOnClickListener(v -> {
+            importGenericCsvLauncher.launch(new String[]{"text/csv", "text/plain", "text/tab-separated-values", "*/*"});
             dialog.dismiss();
         });
 
@@ -1267,7 +1160,7 @@ public class SettingsActivity extends AppCompatActivity {
         if (tvExportCategory != null) {
             tvExportCategory.setOnClickListener(v -> {
                 SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMdd", Locale.getDefault());
-                String fileName = "柏芸记账_分类预设_" + sdf.format(new Date()) + ".json";
+                String fileName = "布卡记账_分类预设_" + sdf.format(new Date()) + ".json";
                 exportCategoryJsonLauncher.launch(fileName);
                 dialog.dismiss();
             });

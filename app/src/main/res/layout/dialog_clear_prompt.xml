@@ -30,7 +30,7 @@
             android:gravity="center"
             android:lineSpacingExtra="5dp"
             android:text="确定要清空当前提示词内容吗？\n\n此操作不会影响已保存的配置，只是清空编辑器中的内容。"
-            android:textColor="#888888"
+            android:textColor="?android:attr/textColorSecondary"
             android:textSize="14sp" />
 
         <LinearLayout

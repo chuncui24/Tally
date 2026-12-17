@@ -162,9 +162,11 @@ public class AutoTrackLogManager {
     public static void init(Context context) {
         if (context == null) return;
         appContext = context.getApplicationContext();
-        loadLogsIfNeeded(appContext);
-        installCrashHandler(appContext);
+        // 仅准备上下文；历史日志在用户主动进入日志页时才加载（loadLogsIfNeeded），
+        // 运行日志与崩溃采集默认关闭，只有用户在设置中手动开启后才启动。
         if (isAppLogEnabled(appContext)) {
+            loadLogsIfNeeded(appContext);
+            installCrashHandler(appContext);
             startAppLogCapture();
         }
     }
@@ -358,11 +360,11 @@ public class AutoTrackLogManager {
                 .edit().putBoolean(KEY_A11Y_LOG_ENABLED, enabled).apply();
     }
 
-    /** 应用自身运行日志抓取开关（默认开启） */
+    /** 应用自身运行日志抓取开关（默认关闭，仅由用户在设置页手动开启） */
     public static boolean isAppLogEnabled(Context context) {
-        if (context == null) return true;
+        if (context == null) return false;
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_APP_LOG_ENABLED, true);
+                .getBoolean(KEY_APP_LOG_ENABLED, false);
     }
 
     public static void setAppLogEnabled(Context context, boolean enabled) {
@@ -371,6 +373,8 @@ public class AutoTrackLogManager {
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit().putBoolean(KEY_APP_LOG_ENABLED, enabled).apply();
         if (enabled) {
+            loadLogsIfNeeded(appContext);
+            installCrashHandler(appContext);
             startAppLogCapture();
         } else {
             stopAppLogCapture();
@@ -611,7 +615,7 @@ public class AutoTrackLogManager {
 
     public static String formatExportText(List<LogEntry> entries, String filterSummary) {
         StringBuilder sb = new StringBuilder();
-        sb.append("--- 柏芸记账 运行日志 ---\n");
+        sb.append("--- 布卡记账 运行日志 ---\n");
         if (filterSummary != null && !filterSummary.isEmpty()) {
             sb.append("筛选条件: ").append(filterSummary).append("\n");
         }

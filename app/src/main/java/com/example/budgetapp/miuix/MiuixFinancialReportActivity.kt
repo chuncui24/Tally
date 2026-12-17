@@ -76,7 +76,7 @@ import java.util.Locale
  * 月度 / 年度财务体检卡片报告页面（Miuix 风格）：
  * - 4 张纯本地离线秒开体检卡片 + 第 5 张按需 AI 财务点评（脱敏聚合 + 本地缓存）
  * - 支持切换月度/年度与任意历史周期
- * - 支持一键保存高清 PNG 长图至系统相册 Pictures/柏芸记账
+ * - 支持一键保存高清 PNG 长图至系统相册 Pictures/布卡记账
  */
 class MiuixFinancialReportActivity : ComponentActivity() {
 
@@ -205,7 +205,7 @@ private fun MiuixFinancialReportScreen(
                                 }
                                 exporting = false
                                 if (savedPath != null) {
-                                    Toast.makeText(context, "已保存长图到相册 Pictures/柏芸记账", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, "已保存长图到相册 Pictures/布卡记账", Toast.LENGTH_LONG).show()
                                 } else {
                                     Toast.makeText(context, "保存图片失败", Toast.LENGTH_SHORT).show()
                                 }
@@ -744,7 +744,7 @@ private fun ReportHabitPill(
 }
 
 /**
- * 离屏渲染高清 PNG 财务体检长图并保存至系统相册 Pictures/柏芸记账。
+ * 离屏渲染高清 PNG 财务体检长图并保存至系统相册 Pictures/布卡记账。
  */
 private fun exportReportLongImage(
     context: Context,
@@ -852,7 +852,7 @@ private fun exportReportLongImage(
 
         // 顶部标题
         canvas.drawText("${report.periodTitle} 财务体检报告", pad, 118f, titlePaint)
-        canvas.drawText("柏芸记账 · 共 ${report.txCount} 笔账单", pad, 168f, subTitlePaint)
+        canvas.drawText("布卡记账 · 共 ${report.txCount} 笔账单", pad, 168f, subTitlePaint)
 
         var curY = 216f
         for ((secTitle, layouts) in measuredLayouts) {
@@ -876,14 +876,14 @@ private fun exportReportLongImage(
         }
 
         mutedPaint.textAlign = Paint.Align.CENTER
-        canvas.drawText("由 柏芸记账 本地生成", width / 2f, curY + 42f, mutedPaint)
+        canvas.drawText("由 布卡记账 本地生成", width / 2f, curY + 42f, mutedPaint)
 
-        val fileName = "柏芸记账_财务体检_${report.periodKey}_${System.currentTimeMillis()}.png"
+        val fileName = "布卡记账_财务体检_${report.periodKey}_${System.currentTimeMillis()}.png"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/柏芸记账")
+                put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/布卡记账")
             }
             val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: return null
@@ -893,7 +893,7 @@ private fun exportReportLongImage(
             bmp.recycle()
             uri.toString()
         } else {
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "柏芸记账")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "布卡记账")
             if (!dir.exists()) dir.mkdirs()
             val file = File(dir, fileName)
             FileOutputStream(file).use { out ->

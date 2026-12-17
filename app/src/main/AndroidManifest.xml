@@ -174,12 +174,6 @@
             android:exported="false"/>
 
         <activity
-            android:name=".ui.DonateActivity"
-            android:label="捐赠支持"
-            android:theme="@style/Theme.BudgetApp"
-            android:exported="false"/>
-
-        <activity
             android:name=".ui.AiGuideActivity"
             android:label="AI 记账配置指南"
             android:theme="@style/Theme.BudgetApp"
@@ -351,7 +345,7 @@
 
         <activity
             android:name=".miuix.MiuixOnboardingActivity"
-            android:label="欢迎使用柏芸记账"
+            android:label="欢迎使用布卡记账"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.BudgetApp" />
@@ -370,7 +364,7 @@
         <service
             android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"
             android:exported="true"
-            android:label="柏芸记账无障碍记账"
+            android:label="布卡记账无障碍记账"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
             android:foregroundServiceType="dataSync">
             <intent-filter>

@@ -1,7 +1,7 @@
 # 需求文档：预设分类开关与 AI 历史账单重定向
 
 - **文档版本**：v1.0
-- **适用项目**：柏芸记账 (Tally)
+- **适用项目**：布卡记账 (Tally)
 - **更新日期**：2026-12-14
 - **关联模块**：`CategoryManager`、`CategorySettingsActivity`、`MiuixSettingsSubPagesPart2`、`Transaction` / `TransactionDao`、`AiConfig`、`CategoryVectorStore`、`BackupManager`
 
@@ -234,7 +234,7 @@
 
 ## 四、真实账单样本可行性验证基准
 
-基于 2026-12-14 导出的近一年真实账单（`柏芸记账_账单_2026-12-14.csv`）进行离线验证，关键指标如下：
+基于 2026-12-14 导出的近一年真实账单（`布卡记账_账单_2026-12-14.csv`）进行离线验证，关键指标如下：
 
 | 指标 | 实测数据 | 对方案设计的验证意义 |
 | :--- | :---: | :--- |

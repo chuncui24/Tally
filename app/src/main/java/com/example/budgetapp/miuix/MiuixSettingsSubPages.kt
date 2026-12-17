@@ -74,7 +74,6 @@ import com.example.budgetapp.MyApplication
 import com.example.budgetapp.database.AppDatabase
 import com.example.budgetapp.ui.AiGuideActivity
 import com.example.budgetapp.ui.DefaultPageActivity
-import com.example.budgetapp.ui.DonateActivity
 import com.example.budgetapp.ui.OpenSourceLicenseActivity
 import com.example.budgetapp.ui.PrivacyPolicyActivity
 import com.example.budgetapp.ui.UserNoticeActivity
@@ -416,7 +415,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     }
                 }
         ) {
-            // Hero Layer: 柏芸记账 gradient title + Version + Milestone (scales & fades out smoothly on collapse)
+            // Hero Layer: 布卡记账 gradient title + Version + Milestone (scales & fades out smoothly on collapse)
             val heroAlpha = (1f - collapseProgress * 1.35f).coerceIn(0f, 1f)
             val heroScale = 1f - 0.16f * collapseProgress
             if (heroAlpha > 0.01f) {
@@ -433,7 +432,7 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     androidx.compose.foundation.text.BasicText(
-                        text = "柏芸记账",
+                        text = "布卡记账",
                         style = TextStyle(
                             brush = titleBrush,
                             fontSize = 42.sp,
@@ -539,14 +538,6 @@ internal fun MiuixAboutScreen(viewModel: FinanceViewModel, onBack: () -> Unit) {
                             onClick = {
                                 navigator?.invoke(MiuixSettingsRoute.OpenSourceLicense)
                                     ?: context.startActivity(Intent(context, OpenSourceLicenseActivity::class.java))
-                            }
-                        )
-                        SuperArrow(
-                            title = "赞赏与支持",
-                            summary = "请开发者喝杯咖啡",
-                            onClick = {
-                                navigator?.invoke(MiuixSettingsRoute.Donate)
-                                    ?: context.startActivity(Intent(context, DonateActivity::class.java))
                             }
                         )
                     }
