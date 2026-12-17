@@ -165,7 +165,6 @@ object MiuixModuleDialogsHelper {
                         initialReimburseFilter = initialReimburseFilter,
                         initialTagFilter = initialTagFilter.orEmpty(),
                         onDismiss = { dismissAndRemove() },
-                        onDismissFinished = { finishCleanup() },
                         onReset = {
                             dismissAndRemove { callback.onReset() }
                         },
@@ -203,7 +202,6 @@ object MiuixModuleDialogsHelper {
         initialReimburseFilter: Int?,
         initialTagFilter: String,
         onDismiss: () -> Unit,
-        onDismissFinished: () -> Unit,
         onReset: () -> Unit,
         onApply: (Int?, Float?, Float?, String, String, Long?, Long?, Int?, String?) -> Unit
     ) {
@@ -267,7 +265,6 @@ object MiuixModuleDialogsHelper {
             show = show,
             title = "高级筛选",
             onDismissRequest = onDismiss,
-            onDismissFinished = onDismissFinished,
             endAction = {
                 Text(
                     text = "重置",
@@ -849,7 +846,6 @@ object MiuixModuleDialogsHelper {
                         show = show,
                         title = "编辑预算目标",
                         onDismissRequest = { dismissAndRemove() },
-                        onDismissFinished = { finishCleanup() }
                     ) {
                         Column(
                             modifier = Modifier

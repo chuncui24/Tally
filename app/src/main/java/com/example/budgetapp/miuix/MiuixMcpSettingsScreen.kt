@@ -26,7 +26,6 @@ import com.example.budgetapp.mcp.McpConfig
 import com.example.budgetapp.mcp.McpLocalServer
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -81,7 +80,7 @@ fun MiuixMcpSettingsScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "本地 MCP 服务")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    MiuixSwitchPreference(
                         title = "启用本地 MCP 服务",
                         summary = "仅监听本机 127.0.0.1，默认关闭；供支持 Model Context Protocol 的 AI 客户端读取账本",
                         checked = enabled,

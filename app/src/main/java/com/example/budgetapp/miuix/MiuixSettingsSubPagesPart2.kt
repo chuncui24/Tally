@@ -572,7 +572,7 @@ internal fun MiuixCategorySettingsScreen(onBack: () -> Unit) {
                                 CategoryManager.setDetailedCategoryEnabled(context, it)
                             }
                         )
-                        SuperSwitch(
+                        MiuixSwitchPreference(
                             title = "关闭「自定义」分类",
                             summary = "隐藏记账时的「自定义」入口，仅使用预设或已添加的分类",
                             checked = hideCustomCat,

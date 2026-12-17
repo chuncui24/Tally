@@ -77,7 +77,6 @@ internal fun <T : NavKey> MiuixNavStackHost(
         entry<MiuixSettingsRoute.UserNotice> { content(it as T) }
         entry<MiuixSettingsRoute.PrivacyPolicy> { content(it as T) }
         entry<MiuixSettingsRoute.OpenSourceLicense> { content(it as T) }
-        entry<MiuixSettingsRoute.Donate> { content(it as T) }
         entry<MiuixSettingsRoute.KeywordSetting> { content(it as T) }
     }
 }

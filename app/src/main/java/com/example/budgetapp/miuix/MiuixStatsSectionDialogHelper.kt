@@ -229,7 +229,6 @@ object MiuixStatsSectionDialogHelper {
                         context = activity,
                         onChanged = { onChanged.run() },
                         onDismiss = { dismissAndRemove() },
-                        onDismissFinished = { removeComposeHost() }
                     )
                 }
             }
@@ -250,7 +249,6 @@ object MiuixStatsSectionDialogHelper {
         context: Context,
         onChanged: () -> Unit,
         onDismiss: () -> Unit,
-        onDismissFinished: () -> Unit
     ) {
         val sp = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
         val stateMap = remember {
@@ -264,7 +262,6 @@ object MiuixStatsSectionDialogHelper {
             show = show,
             title = "统计板块管理",
             onDismissRequest = onDismiss,
-            onDismissFinished = onDismissFinished
         ) {
             Column(
                 modifier = Modifier

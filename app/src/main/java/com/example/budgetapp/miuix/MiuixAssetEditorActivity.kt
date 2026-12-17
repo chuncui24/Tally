@@ -576,7 +576,7 @@ private fun MiuixAssetEditorScreen(
                     SmallTitle(text = "信用账单与还款日（选填）")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            SuperSwitch(
+                            MiuixSwitchPreference(
                                 title = "启用账单日 / 还款日提醒",
                                 summary = "适用于信用卡、花呗、白条等，在日历上高亮标注还款日",
                                 checked = creditBillingEnabled,
@@ -600,7 +600,7 @@ private fun MiuixAssetEditorScreen(
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
-                                    SuperDropdown(
+                                    MiuixDropdownPreference(
                                         title = "每月账单日",
                                         items = dayOfMonthOptions,
                                         selectedIndex = billingDayIndex.coerceIn(0, 30),
@@ -616,7 +616,7 @@ private fun MiuixAssetEditorScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     if (repaymentDayType == CreditCardBillingHelper.REPAY_TYPE_FIXED_DAY) {
-                                        SuperDropdown(
+                                        MiuixDropdownPreference(
                                             title = "每月还款日",
                                             items = dayOfMonthOptions,
                                             selectedIndex = fixedRepayDayIndex.coerceIn(0, 30),

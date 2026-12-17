@@ -15,7 +15,7 @@ class ThemeConfigTest {
     }
 
     @Test
-    fun savedThemeOverridesTheDefault() {
+    fun legacySavedThemeNormalizesToMiuix() {
         for (theme in listOf(
             AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,
             AppCompatDelegate.MODE_NIGHT_NO,
@@ -23,7 +23,7 @@ class ThemeConfigTest {
             ThemeConfig.THEME_MODE_CUSTOM_BG,
             ThemeConfig.THEME_MODE_MIUIX
         )) {
-            assertEquals(theme, ThemeConfig.resolveThemeMode(preferences(mapOf(ThemeConfig.KEY_THEME_MODE to theme))))
+            assertEquals(ThemeConfig.THEME_MODE_MIUIX, ThemeConfig.resolveThemeMode(preferences(mapOf(ThemeConfig.KEY_THEME_MODE to theme))))
         }
     }
 
@@ -56,12 +56,25 @@ class ThemeConfigTest {
 
     private fun preferences(values: Map<String, Any> = emptyMap()): SharedPreferences {
         val type = SharedPreferences::class.java
+        val editorType = SharedPreferences.Editor::class.java
+        val store = values.toMutableMap()
+        lateinit var editor: SharedPreferences.Editor
+        editor = Proxy.newProxyInstance(editorType.classLoader, arrayOf(editorType)) { _, method, args ->
+            when (method.name) {
+                "putInt" -> { store[args[0] as String] = args[1] as Int; editor }
+                "putString" -> { store[args[0] as String] = args[1] as String; editor }
+                "putBoolean" -> { store[args[0] as String] = args[1] as Boolean; editor }
+                "apply", "commit" -> true
+                else -> error("Unexpected Editor method: ${method.name}")
+            }
+        } as SharedPreferences.Editor
         return Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, args ->
             when (method.name) {
-                "contains" -> values.containsKey(args[0] as String)
-                "getInt" -> (values[args[0] as String] as? Int) ?: args[1]
-                "getBoolean" -> (values[args[0] as String] as? Boolean) ?: args[1]
-                "getString" -> (values[args[0] as String] as? String) ?: args[1]
+                "contains" -> store.containsKey(args[0] as String)
+                "getInt" -> (store[args[0] as String] as? Int) ?: args[1]
+                "getBoolean" -> (store[args[0] as String] as? Boolean) ?: args[1]
+                "getString" -> (store[args[0] as String] as? String) ?: args[1]
+                "edit" -> editor
                 else -> error("Unexpected SharedPreferences method: ${method.name}")
             }
         } as SharedPreferences

@@ -36,7 +36,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * 将项目内所有 Spinner 下拉框（控制中心磁贴 / 无障碍 / AI 悬浮窗及全部弹窗）统一为周期记账同款 Miuix SuperDropdown 浮层：
+ * 将项目内所有 Spinner 下拉框（控制中心磁贴 / 无障碍 / AI 悬浮窗及全部弹窗）统一为周期记账同款 Miuix MiuixDropdownPreference 浮层：
  * - 22dp 圆角卡片（自定义壁纸模式自动玻璃质感 + 细描边）
  * - 内容自适应宽度 + 左右边缘智能对齐（左侧控件左对齐、右侧控件右对齐，贴底悬浮窗自动向上弹出）
  * - 资产项采用「左图标与名称 + 右弱化余额 + 选中 ✓」分栏排布，层次清晰不挤占
@@ -155,7 +155,7 @@ object MiuixDropdownPopupHelper {
         val maxWidthPx = (screenWidth - dp(32)).coerceAtMost(dp(300)).coerceAtLeast(minWidthPx)
         val finalWidth = measuredMaxRowWidth.toInt().coerceIn(minWidthPx, maxWidthPx)
 
-        // 外层圆角浮层卡片（对齐 Miuix SuperDropdown）
+        // 外层圆角浮层卡片（对齐 Miuix MiuixDropdownPreference）
         val cardRadius = dp(22).toFloat()
         val card = CardView(context).apply {
             radius = cardRadius
@@ -328,7 +328,7 @@ object MiuixDropdownPopupHelper {
             anchorY + spinner.height + gap
         }
 
-        // 从锚点角落柔和缩放淡入（对齐 Miuix SuperDropdown 动效）
+        // 从锚点角落柔和缩放淡入（对齐 Miuix MiuixDropdownPreference 动效）
         card.alpha = 0f
         card.scaleX = 0.92f
         card.scaleY = 0.92f

@@ -333,7 +333,7 @@ fun MiuixSettingsScreen(
                             title = "自动续费设置",
                             onClick = { navState.push(MiuixSettingsRoute.AutoRenewal) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "效率工具箱",
                             summary = "记账模板、批量编辑、净资产趋势与存钱计划",
                             onClick = { context.startActivity(Intent(context, MiuixFeatureCenterActivity::class.java)) }

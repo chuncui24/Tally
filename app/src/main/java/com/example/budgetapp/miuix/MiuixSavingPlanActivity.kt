@@ -53,7 +53,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperDropdown
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.math.BigDecimal
 import java.time.Instant
@@ -630,7 +629,7 @@ private fun CreatePlanForm(
                 color = MiuixTheme.colorScheme.onSurface
             )
 
-            SuperDropdown(
+            MiuixDropdownPreference(
                 title = "选择模板",
                 items = presetTitles,
                 selectedIndex = selectedPresetIndex.coerceIn(0, presetTitles.lastIndex),
@@ -669,7 +668,7 @@ private fun CreatePlanForm(
 
             if (!isFlexible) {
                 val selectedFrequencyIndex = FIXED_FREQUENCIES.indexOf(frequency).coerceAtLeast(0)
-                SuperDropdown(
+                MiuixDropdownPreference(
                     title = "存钱频率",
                     items = frequencyLabels,
                     selectedIndex = selectedFrequencyIndex.coerceIn(0, frequencyLabels.lastIndex),
@@ -760,7 +759,7 @@ private fun CreatePlanForm(
                 fontSize = 12.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
             )
-            SuperDropdown(
+            MiuixDropdownPreference(
                 title = "资金来源账户",
                 items = accountItems,
                 selectedIndex = selectedSourceIndex.coerceIn(0, accountItems.lastIndex),
@@ -768,7 +767,7 @@ private fun CreatePlanForm(
                     sourceAssetId = eligibleAccounts.getOrNull(index - 1)?.id ?: 0
                 }
             )
-            SuperDropdown(
+            MiuixDropdownPreference(
                 title = "目标账户",
                 items = accountItems,
                 selectedIndex = selectedTargetIndex.coerceIn(0, accountItems.lastIndex),

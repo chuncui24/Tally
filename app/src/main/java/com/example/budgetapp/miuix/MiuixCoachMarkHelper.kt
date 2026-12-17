@@ -164,11 +164,7 @@ object MiuixCoachMarkHelper {
                         ) {
                             val shape = RoundedCornerShape(20.dp)
                             val cardMod = if (isCustomBg) {
-                                Modifier.miuixLiveGlass(
-                                    cornerRadius = 20.dp,
-                                    tintAlpha = if (isDark) 172 else 204,
-                                    blurRadiusDp = 24f
-                                )
+                                Modifier.miuixDialogItemGlass(cornerRadius = 20.dp)
                             } else {
                                 val bg = if (isDark) MiuixTheme.colorScheme.surfaceContainerHigh else Color.White
                                 val border = MiuixTheme.colorScheme.outline.copy(alpha = 0.22f)

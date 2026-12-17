@@ -175,7 +175,7 @@ private fun MiuixFinancialReportScreen(
                 val isCustomBg = ThemeConfig.isMiuixCustomBgActive(context)
                 val shape = RoundedCornerShape(14.dp)
                 val bgMod = if (isCustomBg) {
-                    Modifier.miuixLiveGlass(cornerRadius = 14.dp, blurRadiusDp = 22f)
+                    Modifier.miuixDialogItemGlass(cornerRadius = 14.dp)
                 } else {
                     Modifier.background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
                 }

@@ -58,7 +58,6 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -773,7 +772,7 @@ private fun MiuixBigItemEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperArrow(
+                            MiuixArrowPreference(
                                 title = if (status == BigItem.STATUS_RESOLD) "转卖日期" else "退役日期",
                                 summary = dateFmt.format(Date(retireDate)),
                                 onClick = { pickDate(retireDate) { retireDate = it } }
@@ -787,7 +786,7 @@ private fun MiuixBigItemEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperArrow(
+                            MiuixArrowPreference(
                                 title = "查看关联原账单",
                                 summary = "跳转编辑或查看该笔消费记录",
                                 onClick = { MiuixRecordEditorActivity.startForEdit(context, linkedTxId) }

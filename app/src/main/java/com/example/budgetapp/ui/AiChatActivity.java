@@ -395,11 +395,13 @@ public class AiChatActivity extends AppCompatActivity {
         // 处理语音触发
         if (intent.getBooleanExtra("trigger_voice", false)) {
             // 延迟触发语音输入，等待界面完全加载
-            btnVoice.postDelayed(() -> {
+            runOnUiThread(() -> {
                 if (!isFinishing()) {
-                    btnVoice.performClick();
+                    chatState.setRecordingVoice(true);
+                    chatState.setCancelingVoice(false);
+                    startInternalRecording();
                 }
-            }, 300);
+            });
             return;
         }
 
@@ -703,9 +705,7 @@ public class AiChatActivity extends AppCompatActivity {
         }).start();
     }
     private void notifyRefreshStateChanged() {
-        if (chatAdapter != null) {
-            chatAdapter.notifyDataSetChanged();
-        }
+        chatState.setRefreshing(isRefreshing);
     }
 
     /**
@@ -1156,7 +1156,7 @@ public class AiChatActivity extends AppCompatActivity {
             com.example.budgetapp.ai.AiChatHistoryManager.clearHistory(this);
             recentQaHistory.clear();
             chatMessages.clear();
-            chatAdapter.notifyDataSetChanged();
+            chatState.setScrollTick(chatState.getScrollTick() + 1);
             isRestoringHistory = true;
             try {
                 addMessage(ChatMessage.aiText(WELCOME_MESSAGE), false);

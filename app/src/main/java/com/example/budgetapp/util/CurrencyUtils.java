@@ -148,4 +148,14 @@ public class CurrencyUtils {
         dialog.show();
 
     }
-}
+
+    /** 循环切换到下一个货币符号（自动记账确认页使用） */
+    public static String getNextCurrency(String current) {
+        if (current == null) return CURRENCY_SYMBOLS[0];
+        for (int i = 0; i < CURRENCY_SYMBOLS.length; i++) {
+            if (CURRENCY_SYMBOLS[i].equals(current)) {
+                return CURRENCY_SYMBOLS[(i + 1) % CURRENCY_SYMBOLS.length];
+            }
+        }
+        return CURRENCY_SYMBOLS[0];
+    }}

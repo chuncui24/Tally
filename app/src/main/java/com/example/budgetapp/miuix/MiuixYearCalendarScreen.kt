@@ -115,7 +115,7 @@ private fun MiuixYearCalendarScreen(
     MiuixAdaptiveScaffold(
         title = "$currentYear",
         onBack = onBack
-    ) { contentPadding ->
+    ) { contentPadding, _ ->
         HorizontalPager(
             state = pagerState,
             beyondViewportPageCount = 1,

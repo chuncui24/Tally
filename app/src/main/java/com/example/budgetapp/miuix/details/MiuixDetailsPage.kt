@@ -122,7 +122,9 @@ data class DetailsFilterState(
     val category: String? = null,
     val assetName: String? = null,
     val startTime: Long? = null,
-    val endTime: Long? = null
+    val endTime: Long? = null,
+    val reimburseFilter: Int? = null,
+    val tagFilter: String? = null
 ) {
     val isGlobalFilter: Boolean
         get() = startTime != null || endTime != null ||
@@ -302,6 +304,8 @@ fun MiuixDetailsPage(
                                         f.assetName,
                                         f.startTime,
                                         f.endTime,
+                                        f.reimburseFilter,
+                                        f.tagFilter,
                                         object : MiuixModuleDialogsHelper.DetailsFilterCallback {
                                             override fun onApply(
                                                 type: Int?,
@@ -310,7 +314,9 @@ fun MiuixDetailsPage(
                                                 category: String,
                                                 assetName: String,
                                                 startTime: Long?,
-                                                endTime: Long?
+                                                endTime: Long?,
+                                                reimburseFilter: Int?,
+                                                tagFilter: String?
                                             ) {
                                                 state.filter = DetailsFilterState(
                                                     type = type,
@@ -319,7 +325,9 @@ fun MiuixDetailsPage(
                                                     category = category.trim().ifEmpty { null },
                                                     assetName = assetName.trim().ifEmpty { null },
                                                     startTime = startTime,
-                                                    endTime = endTime
+                                                    endTime = endTime,
+                                                    reimburseFilter = reimburseFilter,
+                                                    tagFilter = tagFilter
                                                 )
                                                 state.pagerGeneration++
                                             }

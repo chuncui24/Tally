@@ -592,7 +592,7 @@ private fun AiDraftCard(
 
     val selectableAssets = remember(assets) {
         buildList {
-            val noAsset = AssetAccount("不关联资产", 0, 0).apply { id = 0 }
+            val noAsset = AssetAccount("不关联资产", 0.0, 0).apply { id = 0 }
             add(noAsset)
             addAll(assets)
         }
@@ -627,7 +627,7 @@ private fun AiDraftCard(
                         text = if (cardItem.saved) "已入账" else "待确认",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = if (cardItem.saved) FinanceColors.expense(false) else MiuixTheme.colorScheme.primary
+                        color = if (cardItem.saved) FinanceColors.expenseGreen else MiuixTheme.colorScheme.primary
                     )
                 }
                 Row(
@@ -880,7 +880,7 @@ private fun AiDraftCard(
                                 onSaved(draft)
                             } else {
                                 val selectedLedger = allLedgers.firstOrNull { it.id == editLedgerId }
-                                val isAaSelected = selectedLedger?.isAaLedger == true
+                                val isAaSelected = selectedLedger?.isAaMode == true
                                 if (isAaSelected && editType != 0) {
                                     Toast.makeText(context, "AA 账本仅支持记录支出，请切换为支出或普通账本。", Toast.LENGTH_SHORT).show()
                                     return@TextButton

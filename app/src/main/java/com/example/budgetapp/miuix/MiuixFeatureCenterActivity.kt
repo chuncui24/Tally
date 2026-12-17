@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -87,17 +86,17 @@ private fun FeatureCenterScreen(onBack: () -> Unit) {
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "记账模板",
                             summary = "保存分类、账户、标签预设，从顶栏或桌面组件快速带出确认页",
                             onClick = { MiuixEntryTemplateManagerActivity.start(context) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "批量编辑账单",
                             summary = "多选修改分类、标签、备注或不计预算；简单账单可安全删除",
                             onClick = { MiuixBatchEditActivity.start(context) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "报销单",
                             summary = "把多张垫付账单归到一个报销项目，一次到账自动分摊，支持撤销整单到账",
                             onClick = { MiuixReimbursementClaimsActivity.start(context) }
@@ -116,22 +115,22 @@ private fun FeatureCenterScreen(onBack: () -> Unit) {
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "净资产趋势",
                             summary = "按自然日记录真实资产快照，查看资产、负债与净资产变化",
                             onClick = { MiuixAssetTrendActivity.start(context) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "存钱计划",
                             summary = "365 天、52 周、存单法或灵活目标；存入可选生成真实转账",
                             onClick = { MiuixSavingPlanActivity.start(context) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "预算对比与年度视图",
                             summary = "预算 vs 实际 vs 上月，年度 12 个月汇总，并可沿用上月预算或设为默认",
                             onClick = { MiuixBudgetOverviewActivity.start(context) }
                         )
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "信用卡免息期速查",
                             summary = "按各信用账户的账单日与还款日，查看今天消费的免息天数与最长免息卡",
                             onClick = { MiuixInterestFreeActivity.start(context) }

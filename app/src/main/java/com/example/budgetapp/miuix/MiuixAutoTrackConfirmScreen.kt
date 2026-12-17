@@ -86,7 +86,7 @@ import com.example.budgetapp.util.CategoryManager
 import com.example.budgetapp.util.CurrencyUtils
 import com.example.budgetapp.util.HapticUtils
 import com.example.budgetapp.vector.SampleFilter
-import com.google.android.accessibility.selecttospeak.MinimizedAutoTrackHandle
+import com.example.budgetapp.ui.MinimizedAutoTrackHandle
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -211,9 +211,9 @@ private fun MiuixAutoTrackConfirmScreen(
             val list = withContext(Dispatchers.IO) {
                 val db = AppDatabase.getDatabase(context.applicationContext)
                 val assets = db.assetAccountDao().allAssetsSync.orEmpty()
-                val liabilities = db.assetAccountDao().allLiabilitiesSync.orEmpty()
+                val liabilities = db.assetAccountDao().getAssetsByTypeSync(1).orEmpty()
                 buildList {
-                    add(AssetAccount("不关联资产", 0, 0).apply { id = 0 })
+                    add(AssetAccount("不关联资产", 0.0, 0).apply { id = 0 })
                     addAll(assets)
                     addAll(liabilities)
                 }
@@ -947,7 +947,7 @@ private fun AutoTrackCategoryPickerPage(
                             .clip(RoundedCornerShape(10.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
                             .clickable {
-                                MiuixDialogHelper.showTextInputDialog(context, "添加分类", "输入分类名称", "确定", "取消") { name ->
+                                MiuixDialogHelper.showTextInputDialog(context as android.app.Activity, "添加分类", "输入分类名称", "确定", "取消") { name ->
                                     val trimmed = name.trim()
                                     if (trimmed.isEmpty() || trimmed == "自定义" || SampleFilter.isExcludedChannelCategory(trimmed)) {
                                         Toast.makeText(context, "不支持该分类名称", Toast.LENGTH_SHORT).show()
@@ -1007,7 +1007,7 @@ private fun AutoTrackCategoryPickerPage(
                             .clip(RoundedCornerShape(10.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh)
                             .clickable {
-                                MiuixDialogHelper.showTextInputDialog(context, "添加二级分类", "输入子分类名称", "确定", "取消") { name ->
+                                MiuixDialogHelper.showTextInputDialog(context as android.app.Activity, "添加二级分类", "输入子分类名称", "确定", "取消") { name ->
                                     val trimmed = name.trim()
                                     if (trimmed.isEmpty() || trimmed == "自定义" || SampleFilter.isExcludedChannelCategory(trimmed)) {
                                         Toast.makeText(context, "不支持该分类名称", Toast.LENGTH_SHORT).show()

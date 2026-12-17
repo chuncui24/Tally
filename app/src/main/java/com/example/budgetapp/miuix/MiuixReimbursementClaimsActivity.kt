@@ -54,8 +54,6 @@ import com.example.budgetapp.reimbursement.ReimbursementPayoutCalculator
 import com.example.budgetapp.util.ThemeConfig
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -736,7 +734,7 @@ private fun ClaimDetailSection(
                 }
                 val selectedAssetIndex = eligibleAssets.indexOfFirst { it.id == payoutAssetId }
                     .let { index -> if (index >= 0) index + 1 else 0 }
-                SuperDropdown(
+                MiuixDropdownPreference(
                     title = "入账资产",
                     summary = "仅列出资产、负债/信用与借出账户；也可只记核销不关联资产",
                     items = assetDropdownItems,
@@ -749,11 +747,11 @@ private fun ClaimDetailSection(
                         }
                     }
                 )
-                SuperArrow(
+                MiuixArrowPreference(
                     title = "到账日期",
                     summary = formatClaimDate(payoutReceivedAt),
                     onClick = {
-                        if (payoutSubmitting) return@SuperArrow
+                        if (payoutSubmitting) return@MiuixArrowPreference
                         val calendar = Calendar.getInstance().apply {
                             timeInMillis = payoutReceivedAt
                         }

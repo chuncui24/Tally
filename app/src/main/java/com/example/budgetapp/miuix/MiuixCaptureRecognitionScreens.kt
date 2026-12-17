@@ -62,9 +62,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.extra.SuperArrow
-import top.yukonga.miuix.kmp.extra.SuperDropdown
-import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 // =========================================================================
@@ -259,7 +256,7 @@ fun MiuixScreenshotSettingsScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "截图技术方案")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperDropdown(
+                    MiuixDropdownPreference(
                         title = "截图技术方案",
                         items = CaptureSettings.MODE_LABELS.toList(),
                         selectedIndex = CaptureSettings.modeIndex(mode),
@@ -271,7 +268,7 @@ fun MiuixScreenshotSettingsScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "Shizuku 相关设置")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    MiuixSwitchPreference(
                         title = "共享屏幕免授权弹窗",
                         summary = noPromptSummary,
                         checked = noPrompt,
@@ -283,7 +280,7 @@ fun MiuixScreenshotSettingsScreen(onBack: () -> Unit) {
 
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    MiuixSwitchPreference(
                         title = "音量键快捷触发",
                         summary = shortcutSummary,
                         checked = shortcut,
@@ -496,7 +493,7 @@ fun MiuixRecognitionSettingsScreen(
             item {
                 SmallTitle(text = "识别方式")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperDropdown(
+                    MiuixDropdownPreference(
                         title = "识别方式",
                         items = listOf("离线识别", "在线识别"),
                         selectedIndex = modeIndex,
@@ -514,7 +511,7 @@ fun MiuixRecognitionSettingsScreen(
                 item {
                     SmallTitle(text = "NPU 加速")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        MiuixSwitchPreference(
                             title = "骁龙 NPU 加速",
                             summary = when {
                                 checking -> "正在检测设备 NPU 能力…"
@@ -621,7 +618,7 @@ fun MiuixRecognitionSettingsScreen(
                 item {
                     SmallTitle(text = "在线识别服务")
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperArrow(
+                        MiuixArrowPreference(
                             title = "AI 记账配置",
                             summary = "配置视觉 / 文本模型、接口地址与 API Key",
                             onClick = onOpenAiSettings,
@@ -780,7 +777,7 @@ fun MiuixKeepAliveSettingsScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "基础设置")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    MiuixSwitchPreference(
                         title = "后台保活",
                         summary = "使用前台服务保持截图识别、自动记账与周期提醒可用；关闭后立即停止保活服务",
                         checked = keepAlive,
@@ -803,7 +800,7 @@ fun MiuixKeepAliveSettingsScreen(onBack: () -> Unit) {
 
             item {
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperSwitch(
+                    MiuixSwitchPreference(
                         title = "后台隐藏任务卡片",
                         summary = if (hideRecents) {
                             "已开启：切到后台时自动从最近任务移除卡片，保活服务与进程继续运行"
@@ -826,7 +823,7 @@ fun MiuixKeepAliveSettingsScreen(onBack: () -> Unit) {
             if (keepAlive) {
                 item {
                     MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                        SuperSwitch(
+                        MiuixSwitchPreference(
                             title = "前台隐藏保活通知",
                             summary = if (hideForegroundNotification) {
                                 "使用应用时隐藏常驻通知；离开应用后自动显示，回到前台自动隐藏"
@@ -849,13 +846,13 @@ fun MiuixKeepAliveSettingsScreen(onBack: () -> Unit) {
             item {
                 SmallTitle(text = "电池优化与权限")
                 MiuixSubPageCard(modifier = Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    MiuixArrowPreference(
                         title = "忽略电池优化",
                         summary = if (ignoringBattery) "已加入电池优化白名单，应用不会被系统休眠策略限制"
                         else "加入电池优化白名单，防止系统休眠时清理应用",
                         onClick = openBatterySettings,
                     )
-                    SuperArrow(
+                    MiuixArrowPreference(
                         title = "通知权限",
                         summary = if (notificationGranted) "已授予，可在后台显示保活与截图识别状态通知"
                         else "未授予；点击申请，Android 13 及以上需要此权限显示常驻通知",
@@ -886,7 +883,7 @@ fun MiuixKeepAliveSettingsScreen(onBack: () -> Unit) {
                             }
                         },
                     )
-                    SuperArrow(
+                    MiuixArrowPreference(
                         title = "系统应用设置",
                         summary = "打开应用详情，手动配置自启动、省电策略等厂商选项",
                         onClick = {

@@ -109,7 +109,7 @@ private fun MiuixInstallmentDetailScreen(
                 )
             }
         }
-    ) { contentPadding ->
+    ) { contentPadding, _ ->
         if (account == null) {
             Box(
                 modifier = Modifier

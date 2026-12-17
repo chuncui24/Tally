@@ -1187,7 +1187,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperSwitch(
+                        MiuixSwitchPreference(
                             title = "不计入收支统计",
                             summary = "代收代付、过账资金可开启；不影响资产余额，也与预算标记相互独立",
                             checked = excludeFromStats,
@@ -1202,7 +1202,7 @@ private fun MiuixRecordEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperSwitch(
+                            MiuixSwitchPreference(
                                 title = "标记为待报销",
                                 summary = "开启后可在待报销清单中集中跟进与一键核销",
                                 checked = markPendingReimburse,
@@ -1214,7 +1214,7 @@ private fun MiuixRecordEditorScreen(
                             thickness = 0.5.dp,
                             color = dividerColor
                         )
-                        SuperSwitch(
+                        MiuixSwitchPreference(
                             title = "按月摊销",
                             summary = if (amortizeEnabled) {
                                 val m = (amortizeMonthsText.trim().toIntOrNull() ?: 12).coerceIn(2, 120)
@@ -1281,7 +1281,7 @@ private fun MiuixRecordEditorScreen(
                                 thickness = 0.5.dp,
                                 color = dividerColor
                             )
-                            SuperSwitch(
+                            MiuixSwitchPreference(
                                 title = "同步加入「我的大件」",
                                 summary = "自动创建大件卡片，实时追踪日均持有成本",
                                 checked = syncToBigItem,
@@ -1311,7 +1311,7 @@ private fun MiuixRecordEditorScreen(
                                     thickness = 0.5.dp,
                                     color = dividerColor
                                 )
-                                SuperArrow(
+                                MiuixArrowPreference(
                                     title = "报销 / 退款抵扣",
                                     summary = if (existingTx.hasReimbursement()) {
                                         String.format(
@@ -1331,7 +1331,7 @@ private fun MiuixRecordEditorScreen(
                                     thickness = 0.5.dp,
                                     color = dividerColor
                                 )
-                                SuperArrow(
+                                MiuixArrowPreference(
                                     title = "撤销报销 / 退款抵扣",
                                     summary = String.format(
                                         Locale.CHINA,
